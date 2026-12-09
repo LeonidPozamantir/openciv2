@@ -1,0 +1,5 @@
+# harness/extras_suite.py --bless: CIV2_LANG=el CIV2_PLAY_TEXT=1 CIV2_TEST_EXTRAS=1
+xs-a-typing 1024x768 eda2df56dbaca50256a039b42efbbc5188c0615debbb14daec1f9895984d2062
+xs-b-typed 1024x768 ec48dfb2d886ddb3bb5ab8514e04adc2bc5b36cd9cc7a047a0396904b24bc76a
+xs-c-closed 1024x768 318cf6213b8e5c46fcf456de660b4b52c092ab6cbf8eb8e73fcd0716d1a9e953
+rand 1054 9ad15c9ae0c598177e670bf9aa7e178cc1ebef712f9cf329c4b8ae37755006b9

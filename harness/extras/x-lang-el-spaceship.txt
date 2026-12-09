@@ -1,0 +1,27 @@
+# A translation in UTF-8 (docs/TRANSLATING.md): the spaceship's window in
+# Greek, its statistics typed a character at a time (SpaceshipWindow::
+# type_char: each step a whole character, utf8.h's u8_len_at, not a byte,
+# which drew each of a Greek letter's two bytes alone, as nothing), and the
+# title's first letter of the people's name a character, not a byte
+# (spaceship_wnd_draw_title: "Ρ.S.S. Caesar", not ".S.S."), and the
+# buttons' captions smaller where wider than their pictures (Εντάξει,
+# Εκτόξευση: make_button_sprites, src/game/unwind.cpp).  A complete
+# ship (hd_test_spaceship) while its text is typed, typed out, and the
+# window closed (Escape).
+# test: CIV2_PLAY_TEXT=1 CIV2_LANG=el CIV2_TEST_EXTRAS=1
+wait 8000
+key Down Down Down Down     # Load a Game
+wait 500
+file Ca_Auto.SAV
+key Return
+wait 20000
+key Return
+wait 5000
+call hd_test_spaceship 0 32 8 8 4 4 4
+wait 8000
+shot xs-a-typing
+wait 30000
+shot xs-b-typed
+key Escape
+wait 2000
+shot xs-c-closed

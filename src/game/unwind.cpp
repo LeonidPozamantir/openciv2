@@ -176,6 +176,37 @@ i32 __cdecl FUN_005e0863(void)
     return 0;
 }
 
+/* (port) A button's caption in the typing font, or, where it is wider than
+   the button (a translation's: Greek Εντάξει, Εκτόξευση), in the sans face
+   smaller and not bold, down to 9 pixels, as much as fits: it ran over the
+   button's edges and into the next picture's.  Measured as the button's
+   picture draws it (DrawText on its DC: a bold font's letters are made
+   wider than their advance).  The original's captions fit, and are drawn
+   as before. */
+static int caption_width(DibSurface *s, GameFont *font)
+{
+    RECT r = {0, 0, 0, 0};
+    i32 *data = (i32 *)mem_handle_lock(font->hfont);
+    HGDIOBJ old = SelectObject(s->dib->hdc, (HGDIOBJ)*data);
+    DrawTextA(s->dib->hdc, (const char *)textbuf.buf, -1, &r, 0x20 | 0x400);   /* DT_SINGLELINE | DT_CALCRECT */
+    SelectObject(s->dib->hdc, old);
+    mem_handle_unlock(font->hfont);
+    return r.right - r.left;
+}
+
+static GameFont *button_font(DibSurface *s, GameFont *typing, GameFont *small, int width)
+{
+    int size;
+    if (caption_width(s, typing) <= width - 4)
+        return typing;
+    for (size = 0x10 - 1; size >= 9; size--) {
+        small->set_styled(1, size, 0);         /* (frees the one before) */
+        if (caption_width(s, small) <= width - 12)    /* (inside its border) */
+            break;
+    }
+    return small;
+}
+
 /* 0x004d53ab: loads picture 0x1f1 and cuts it into six button images
    (two rows of three; the second row's caption depends on the language). */
 void SpaceshipWindow::make_button_sprites()
@@ -184,6 +215,9 @@ void SpaceshipWindow::make_button_sprites()
     i32 label_text;
     i8 surface[72];
     tagRECT rect;
+    GameFont small_font, *font;
+
+    small_font.init_empty();
 
     surface_ctor((DibSurface *)surface);
     gfx_set_text_color_index(0x8b);
@@ -194,13 +228,14 @@ void SpaceshipWindow::make_button_sprites()
         text_append((const char *)label_text);
         SetRect(&rect, 0, 0, 0x34, 0x24);
         OffsetRect(&rect, 1, 1);
-        ((DibSurface *)surface)->draw_text_in_rect( &typing_font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
+        font = button_font((DibSurface *)surface, &typing_font, &small_font, 0x34);
+        ((DibSurface *)surface)->draw_text_in_rect( font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
         close_btn_disabled_sprite.grab_from_surface( (DibSurface *)surface, 9, 1, 1, 0x34, 0x24);
         OffsetRect(&rect, 0x35, 0);
-        ((DibSurface *)surface)->draw_text_in_rect( &typing_font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
+        ((DibSurface *)surface)->draw_text_in_rect( font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
         close_btn_pressed_sprite.grab_from_surface( (DibSurface *)surface, 9, 0x36, 1, 0x34, 0x24);
         OffsetRect(&rect, 0x35, 0);
-        ((DibSurface *)surface)->draw_text_in_rect( &typing_font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
+        ((DibSurface *)surface)->draw_text_in_rect( font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
         close_btn_normal_sprite.grab_from_surface( (DibSurface *)surface, 9, 0x6b, 1, 0x34, 0x24);
         gfx_set_text_color_index(0xc6);
         text_clear();
@@ -216,15 +251,17 @@ void SpaceshipWindow::make_button_sprites()
         }
         SetRect(&rect, 0, 0, 0x43, 0x24);
         OffsetRect(&rect, 1, 0x26);
-        ((DibSurface *)surface)->draw_text_in_rect( &typing_font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
+        font = button_font((DibSurface *)surface, &typing_font, &small_font, 0x43);
+        ((DibSurface *)surface)->draw_text_in_rect( font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
         launch_btn_disabled_sprite.grab_from_surface( (DibSurface *)surface, 9, 1, 0x26, 0x43, 0x24);
         OffsetRect(&rect, 0x44, 0);
-        ((DibSurface *)surface)->draw_text_in_rect( &typing_font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
+        ((DibSurface *)surface)->draw_text_in_rect( font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
         launch_btn_pressed_sprite.grab_from_surface( (DibSurface *)surface, 9, 0x45, 0x26, 0x43, 0x24);
         OffsetRect(&rect, 0x44, 0);
-        ((DibSurface *)surface)->draw_text_in_rect( &typing_font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
+        ((DibSurface *)surface)->draw_text_in_rect( font, (const char *)((i8 *)&textbuf.buf), &rect, 0);
         launch_btn_normal_sprite.grab_from_surface( (DibSurface *)surface, 9, 0x89, 0x26, 0x43, 0x24);
     }
     /* funclet 004d56ea: lea ecx,[ebp-0x64] */
     surface_dtor((DibSurface *)surface);
+    small_font.destroy();
 }

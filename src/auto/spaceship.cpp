@@ -124,7 +124,9 @@ void __cdecl spaceship_wnd_draw_title(int civ)
   text_clear();
   text = (iptr)(civ_name_plural(civ));
   text_append((const char *)text);
-  textbuf.buf[1] = 0;
+  /* (port) UTF-8 text (utf8.h): the people's first character, not its
+     first byte (half a Greek letter, drawn as nothing: ".S.S. Caesar") */
+  textbuf.buf[u8_len_at((const char *)textbuf.buf,-1,0)] = 0;
   text_append((const char *)&str_s_s);
   text = (iptr)(civ_leader_name(civ));
   text_append((const char *)text);
@@ -631,15 +633,20 @@ uint SpaceshipWindow::type_char(int allow_skip)
   u32 timer;
   u8 *char_ptr;
   int yBottom;
-  u8 char_buf[4];
+  u8 char_buf[8];
+  int char_len;
   tagRECT dirty_rect;
   
   if ((allow_skip == 0) || (metric = rand_range(0,1), metric == 0)) {
     font_handle = typing_font.get_handle();
     metric = font_measure_height(font_handle);
     win_dispatch_custom_msgs();
-    char_buf[0] = stats_text[type_index];
-    char_buf[1] = 0;
+    /* (port) UTF-8 text (utf8.h): a whole character each step, not a
+       byte (a Greek or Chinese letter typed as its bytes, each drawn alone,
+       was broken); one byte in any other code page, as the original */
+    char_len = u8_len_at((const char *)stats_text,-1,type_index);
+    memcpy(char_buf,stats_text + type_index,char_len);
+    char_buf[char_len] = 0;
     gfx_set_text_color_index(0xf9);
     if (typing_label_part == 0) {
       gfx_set_text_color_index(0xfe);
@@ -661,7 +668,7 @@ uint SpaceshipWindow::type_char(int allow_skip)
     if (stats_text[type_index] == ':') {
       typing_label_part = 0;
     }
-    type_index++;
+    type_index += char_len;
     while (stats_text[type_index] == '\n') {
       typing_label_part = 1;
       type_x = 10;
