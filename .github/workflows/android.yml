@@ -1,0 +1,126 @@
+# The Android app (tools/build_android.py, docs/ANDROID.md): built for
+# arm64-v8a (phones) and x86_64 (the emulator), then started in an Android
+# emulator (GitHub's Linux runners have KVM) by tools/android_smoke.sh: its
+# data copied, the game running, a tap, no crash.  The APK, the screenshots
+# and the log are the run's artifacts.  Only by hand or for the Android
+# files' changes, as the build takes some 30 minutes.
+name: Android
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/host/**'
+      - 'tools/build_android.py'
+      - 'tools/build_port.py'
+      - 'tools/android_smoke.sh'
+      - '.github/workflows/android.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/host/android.c'
+      - 'tools/build_android.py'
+      - 'tools/android_smoke.sh'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # (as ci.yml's: the HD art and OpenCiv2's own assets, the app's data)
+  hd-art:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/openciv2
+          key: hd-art-git-${{ hashFiles('data/hd-pack.json', 'tools/build_hd_pack.py') }}
+          restore-keys: hd-art-git-
+      - name: The art
+        run: python3 tools/build_hd_pack.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hd-art
+          path: data/native/hd
+          include-hidden-files: true
+          retention-days: 1
+
+  own-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/openciv2
+          key: own-assets-${{ hashFiles('data/own-assets.json', 'tools/build_own_assets.py', 'data/freeciv-maps.json', 'tools/freeciv_maps.py') }}
+          restore-keys: own-assets-
+      - name: The music, sound effects, heralds, wonder movies and portraits
+        run: python3 tools/build_own_assets.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: own-assets
+          path: |
+            data/native/music
+            data/native/sound
+            data/native/heralds
+            data/native/wonders
+            data/native/portraits
+            data/native/maps
+          include-hidden-files: true
+          retention-days: 1
+
+  android:
+    needs: [hd-art, own-assets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: hd-art
+          path: data/native/hd
+      - uses: actions/download-artifact@v8
+        with:
+          name: own-assets
+          path: data/native
+      - name: Toolchain (wasi-sdk, wabt, the set-up's sources; the NDK, the SDK's tools, SDL2)
+        run: |
+          sh tools/fetch-toolchain.sh
+          sh tools/fetch-toolchain.sh android
+      - name: The game's C (build_port.py module c)
+        run: python3 tools/build_port.py module c
+      - name: The APK (arm64-v8a and x86_64)
+        env:
+          ABIS: arm64-v8a x86_64
+        run: python3 tools/build_android.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenCiv2-apk
+          path: build/OpenCiv2.apk
+          retention-days: 7
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Started in an emulator (tools/android_smoke.sh)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: sh tools/android_smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-smoke
+          path: run/android-smoke
+          retention-days: 7

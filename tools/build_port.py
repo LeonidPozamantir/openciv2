@@ -162,6 +162,42 @@ def windows_resources(cc, obj):
     return o
 
 
+def sources(windows, mac, android=False):
+    """The exe step's sources: the generated C, wasm2c's runtime, the host's
+    files, the third-party sources, and the latter's include flags (also
+    tools/build_android.py's)."""
+    # wasm2c's output: optimized (it is the whole game); no strict aliasing
+    # assumptions across the module's memory.
+    gen = sorted(glob.glob(os.path.join(CDIR, 'civ2_wasm*.c')))
+    rt = [os.path.join(CDIR, f) for f in ('wasm-rt-impl.c', 'wasm-rt-mem-impl.c', 'wasm-rt-exceptions-impl.c')]
+    # (the native menu bar: Win32 on Windows, Cocoa on macOS)
+    # (the set-up of the game from the user's copy, src/host/setup.h, with
+    # unshield and zlib for the CD's cabinet, libogg and libvorbis for a
+    # disc image's music: their sources, from tools/fetch-toolchain.sh;
+    # stb_vorbis to play the music)
+    host = [os.path.join(ROOT, 'src', 'host', f) for f in
+            ('port_main.c', 'wasi.c', 'host_sdl.c', 'touch.c', 'host_net.c', 'host_options.c', 'host_lang.c', 'setup.c',
+             'setup_disc.c') +
+            (('host_menu_win.c', 'setup_win.c') if windows else ('setup_unix.c',)) +
+            (('host_menu_mac.m', 'setup_mac.m') if mac else ()) +
+            (('android.c',) if android else ())]
+    third = [os.path.join(ROOT, 'src', 'third_party', 'stb_vorbis', 'stb_vorbis.c')] + \
+        (sorted(glob.glob(os.path.join(paths.UNSHIELD, 'lib', '*.c'))) +
+             [os.path.join(paths.UNSHIELD, 'lib', 'md5', 'md5c.c')] +
+             [os.path.join(paths.ZLIB, f + '.c') for f in ('adler32', 'crc32', 'inffast', 'inflate', 'inftrees',
+                                                          'zutil')] +
+             [os.path.join(paths.OGG, 'src', f + '.c') for f in ('bitwise', 'framing')] +
+             [os.path.join(paths.VORBIS, 'lib', f + '.c') for f in
+              ('analysis', 'bitrate', 'block', 'codebook', 'envelope', 'floor0', 'floor1', 'info', 'lookup', 'lpc',
+               'lsp', 'mapping0', 'mdct', 'psy', 'registry', 'res0', 'sharedbook', 'smallft', 'synthesis',
+               'vorbisenc', 'window')])
+    third_inc = ['-I' + paths.UNSHIELD, '-I' + os.path.join(paths.UNSHIELD, 'lib'), '-I' + paths.ZLIB,
+                 '-I' + os.path.join(paths.OGG, 'include'), '-I' + os.path.join(paths.VORBIS, 'include'),
+                 '-I' + os.path.join(paths.VORBIS, 'lib')] + \
+        ([] if windows else ['-DHAVE_ALLOCA_H'])
+    return gen, rt, host, third, third_inc
+
+
 def exe(cross_windows=False):
     """build/OpenCiv2: compile the generated C with the host runtime.
     cross_windows: build/OpenCiv2.exe with MinGW-w64 and SDL2's MinGW
@@ -193,35 +229,8 @@ def exe(cross_windows=False):
             sdl_dll = os.path.join(prefix, 'bin', 'SDL2.dll')
         obj = OBJ
     os.makedirs(obj, exist_ok=True)
-    # wasm2c's output: optimized (it is the whole game); no strict aliasing
-    # assumptions across the module's memory.
-    gen = sorted(glob.glob(os.path.join(CDIR, 'civ2_wasm*.c')))
-    rt = [os.path.join(CDIR, f) for f in ('wasm-rt-impl.c', 'wasm-rt-mem-impl.c', 'wasm-rt-exceptions-impl.c')]
-    # (the native menu bar: Win32 on Windows, Cocoa on macOS)
+    gen, rt, host, third, third_inc = sources(windows, sys.platform == 'darwin' and not cross_windows)
     mac = sys.platform == 'darwin' and not cross_windows
-    # (the set-up of the game from the user's copy, src/host/setup.h, with
-    # unshield and zlib for the CD's cabinet, libogg and libvorbis for a
-    # disc image's music: their sources, from tools/fetch-toolchain.sh;
-    # stb_vorbis to play the music)
-    host = [os.path.join(ROOT, 'src', 'host', f) for f in
-            ('port_main.c', 'wasi.c', 'host_sdl.c', 'touch.c', 'host_net.c', 'host_options.c', 'host_lang.c', 'setup.c',
-             'setup_disc.c') +
-            (('host_menu_win.c', 'setup_win.c') if windows else ('setup_unix.c',)) +
-            (('host_menu_mac.m', 'setup_mac.m') if mac else ())]
-    third = [os.path.join(ROOT, 'src', 'third_party', 'stb_vorbis', 'stb_vorbis.c')] + \
-        (sorted(glob.glob(os.path.join(paths.UNSHIELD, 'lib', '*.c'))) +
-             [os.path.join(paths.UNSHIELD, 'lib', 'md5', 'md5c.c')] +
-             [os.path.join(paths.ZLIB, f + '.c') for f in ('adler32', 'crc32', 'inffast', 'inflate', 'inftrees',
-                                                          'zutil')] +
-             [os.path.join(paths.OGG, 'src', f + '.c') for f in ('bitwise', 'framing')] +
-             [os.path.join(paths.VORBIS, 'lib', f + '.c') for f in
-              ('analysis', 'bitrate', 'block', 'codebook', 'envelope', 'floor0', 'floor1', 'info', 'lookup', 'lpc',
-               'lsp', 'mapping0', 'mdct', 'psy', 'registry', 'res0', 'sharedbook', 'smallft', 'synthesis',
-               'vorbisenc', 'window')])
-    third_inc = ['-I' + paths.UNSHIELD, '-I' + os.path.join(paths.UNSHIELD, 'lib'), '-I' + paths.ZLIB,
-                 '-I' + os.path.join(paths.OGG, 'include'), '-I' + os.path.join(paths.VORBIS, 'include'),
-                 '-I' + os.path.join(paths.VORBIS, 'lib')] + \
-        ([] if windows else ['-DHAVE_ALLOCA_H'])
     # (CFLAGS, LDFLAGS: added, e.g. macOS's -arch for each architecture)
     cflags = os.environ.get('CFLAGS', '').split()
     # unshield's bundled MD5 uses old-style function declarations and

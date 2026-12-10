@@ -24,6 +24,9 @@
 #include "setup.h"
 #include "setup_os.h"
 #include "host_lang.h"
+#ifdef __ANDROID__
+#include "android.h"
+#endif
 
 #define DONE_FILE "OpenCiv2-setup.txt"      /* in GameData: written when the set-up is complete */
 #define CABINET_DIR "OpenCiv2-cabinet"      /* in GameData: the cabinet out of a disc image, while unpacked */
@@ -610,6 +613,15 @@ int setup_choose_game(int argc, char **argv, char *game, size_t size)
     /* (started from the Finder by an older macOS: its process serial number) */
     if (argc > 1 && !strncmp(argv[1], "-psn_", 5))
         argc = 1;
+#endif
+#ifdef __ANDROID__
+    /* (Android: the app's own GameData, the game without the original's
+       files, as in the browser; android.c) */
+    (void)again; (void)ok; (void)cancelled; (void)music_only; (void)cd_music; (void)done;
+    (void)source; (void)cd; (void)image; (void)text; (void)music; (void)game_data;
+    snprintf(game, size, "%s/GameData", android_files_dir());
+    os_make_dirs(game);
+    return 1;
 #endif
     again = argc > 1 && !strcmp(argv[1], "--setup");
     if (argc > 1 && !again) {

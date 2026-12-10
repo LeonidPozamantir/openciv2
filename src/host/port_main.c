@@ -237,6 +237,14 @@ u32 HOST(net_tcp_send)(Host *h, u32 s, u32 p, u32 n) { (void)h; return (u32)host
 u32 HOST(net_tcp_recv)(Host *h, u32 s, u32 p, u32 n) { (void)h; return (u32)host_net_tcp_recv((int)s, MEM(p), (int)n); }
 void HOST(net_close)(Host *h, u32 s) { (void)h; host_net_close((int)s); }
 
+#ifdef __ANDROID__
+/* (Android: SDL's Java activity calls SDL_main in libmain.so; the game's data
+   copied out of the APK first, android.c) */
+#include "android.h"
+#define main SDL_main
+int SDL_main(int argc, char **argv);
+#endif
+
 int main(int argc, char **argv)
 {
     static Host host = {&module};
@@ -244,6 +252,10 @@ int main(int argc, char **argv)
     wasm_rt_trap_t trap;
     char cwd[4096], game[4096], *args[2];
     host_save_args(argc, argv);     /* (for host_restart) */
+#ifdef __ANDROID__
+    if (!android_prepare())
+        return 1;
+#endif
     /* the system's language, for Auto (the game's and the set-up's
        texts: src/include/lang.h, host_lang.h) */
     if (!getenv("CIV2_SYSTEM_LANG")) {

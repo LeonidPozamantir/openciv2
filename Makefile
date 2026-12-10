@@ -40,7 +40,7 @@ HD_ART_MAKE = $(if $(filter-out 0,$(HD_ART)),python3 tools/build_hd_pack.py,@ech
 OWN_ASSETS ?= 1
 OWN_ASSETS_MAKE = $(if $(filter-out 0,$(OWN_ASSETS)),python3 tools/build_own_assets.py,@echo "(no assets of OpenCiv2's own: OWN_ASSETS=$(OWN_ASSETS))")
 
-.PHONY: all build run windows web serve web-test web-parity web-replay hd-art own-assets images hook ref native port native-suite test test-sound test-music test-wonder test-exit test-extras extras-bless test-media media-bless unit-record clean clean-run
+.PHONY: all build run android windows web serve web-test web-parity web-replay hd-art own-assets images hook ref native port native-suite test test-sound test-music test-wonder test-exit test-extras extras-bless test-media media-bless unit-record clean clean-run
 
 # Build and play on this machine (no Docker): needs a C compiler, SDL2 and
 # Python 3 (README "Build and run").  On Windows: in an MSYS2 UCRT64 shell,
@@ -66,6 +66,13 @@ build/OpenCiv2$(EXE):
 	$(HD_ART_MAKE)
 	$(OWN_ASSETS_MAKE)
 	python3 tools/build_port.py
+
+android:                      ## build/OpenCiv2.apk, the Android app (Linux x86-64; first time: downloads the NDK and SDK tools, some 2.5 GB, into tools/toolchain/android; ABIS="arm64-v8a x86_64" for an emulator too)
+	$(HD_ART_MAKE)
+	$(OWN_ASSETS_MAKE)
+	[ -d tools/toolchain/android/android-ndk-r27c ] || sh tools/fetch-toolchain.sh android
+	python3 tools/build_port.py module c
+	python3 tools/build_android.py
 
 windows:                      ## build/OpenCiv2.exe, cross-compiled from Linux
 	$(HD_ART_MAKE)

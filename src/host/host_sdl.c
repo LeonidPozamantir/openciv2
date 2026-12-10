@@ -56,12 +56,22 @@ void host_quit(void)
     SDL_Quit();
 }
 
+#ifdef __ANDROID__
+#include "android.h"
+#endif
+
 int host_base_path(char *buf, int size)
 {
+#ifdef __ANDROID__
+    /* (the data copied out of the APK: FILES/data, android.c) */
+    snprintf(buf, (size_t)size, "%s/", android_files_dir());
+    return (int)strlen(buf);
+#else
     char *base = SDL_GetBasePath();
     snprintf(buf, (size_t)size, "%s", base ? base : "");
     SDL_free(base);
     return (int)strlen(buf);
+#endif
 }
 
 static int create_renderer(void)
@@ -433,6 +443,7 @@ static int vk_of_key(const SDL_Keysym *k)
     case SDLK_COMMA: return VK_OEM_COMMA;
     case SDLK_PERIOD: return VK_OEM_PERIOD;
     case SDLK_SLASH: return VK_OEM_2;
+    case SDLK_AC_BACK: return VK_ESCAPE;    /* (Android's Back) */
     }
     return 0;
 }
