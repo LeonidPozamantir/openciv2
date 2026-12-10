@@ -5,6 +5,7 @@
 #include "host_lang.h"
 #include "host_menu.h"
 #include "box_text.h"
+#include "touch.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +22,7 @@ static int screen_w, screen_h;
 static int follows_window;      /* the desktop follows the window's size (HOST_EV_RESIZE) */
 static Uint64 perf_start;
 static Uint32 menu_event;           /* an SDL user event: a native menu's item chosen */
+static Touch touch;                 /* a touch screen's gestures (touch.h) */
 
 int host_init(int headless)
 {
@@ -32,6 +34,10 @@ int host_init(int headless)
     /* Windows: the display's own pixels, scaled by the game in whole steps
        (host_desktop_scale), not stretched blurred by the system. */
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+    /* A touch screen: its fingers as gestures (touch.h), not SDL's mouse
+       made from the first one; the mouse not made into touches. */
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) < 0) {
         fprintf(stderr, "civ2: SDL: %s\n", SDL_GetError());
         return 0;
@@ -489,13 +495,39 @@ static int convert(const SDL_Event *s, HostEvent *e)
         snprintf(pending_text, sizeof pending_text, "%s", s->text.text);
         pending_at = 0;
         return pending_char(e);
+    case SDL_FINGERDOWN:
+    case SDL_FINGERMOTION:
+    case SDL_FINGERUP: {
+        /* (the renderer gives a finger as a fraction of the desktop's
+           width and height) */
+        float x = s->tfinger.x * (float)screen_w, y = s->tfinger.y * (float)screen_h;
+        if (s->type == SDL_FINGERDOWN)
+            touch_down(&touch, (int64_t)s->tfinger.fingerId, x, y, s->tfinger.timestamp);
+        else if (s->type == SDL_FINGERMOTION)
+            touch_move(&touch, (int64_t)s->tfinger.fingerId, x, y, s->tfinger.timestamp);
+        else
+            touch_up(&touch, (int64_t)s->tfinger.fingerId, x, y, s->tfinger.timestamp);
+        for (; touch.keyboard_toggles > 0; touch.keyboard_toggles--)
+            if (SDL_HasScreenKeyboardSupport()) {
+                /* (a tap of three fingers: the on-screen keyboard) */
+                if (SDL_IsTextInputActive())
+                    SDL_StopTextInput();
+                else
+                    SDL_StartTextInput();
+            }
+        return touch_next(&touch, e);
+    }
     case SDL_MOUSEMOTION:
+        if (s->motion.which == SDL_TOUCH_MOUSEID)
+            return 0;
         e->type = HOST_EV_MOTION;
         e->x = s->motion.x;
         e->y = s->motion.y;
         return 1;
     case SDL_MOUSEBUTTONDOWN:
     case SDL_MOUSEBUTTONUP:
+        if (s->button.which == SDL_TOUCH_MOUSEID)
+            return 0;
         e->type = s->type == SDL_MOUSEBUTTONDOWN ? HOST_EV_BUTTONDOWN : HOST_EV_BUTTONUP;
         e->x = s->button.x;
         e->y = s->button.y;
@@ -563,6 +595,9 @@ int host_poll_event(HostEvent *e)
     SDL_Event s;
     if (pending_text[0] && pending_char(e))
         return 1;
+    touch_tick(&touch, SDL_GetTicks());
+    if (touch_next(&touch, e))
+        return 1;
     while (SDL_PollEvent(&s))
         if (convert(&s, e))
             return 1;
@@ -577,9 +612,17 @@ int host_wait_event(HostEvent *e, int timeout_ms)
         return 1;
     for (;;) {
         int left = timeout_ms < 0 ? -1 : (int)(end - SDL_GetTicks());
+        int press = touch_wait(&touch, SDL_GetTicks());
         if (timeout_ms >= 0 && left <= 0)
             return host_poll_event(e);
-        if (!(timeout_ms < 0 ? SDL_WaitEvent(&s) : SDL_WaitEventTimeout(&s, left)))
+        touch_tick(&touch, SDL_GetTicks());
+        if (touch_next(&touch, e))
+            return 1;
+        if (press >= 0 && (left < 0 || press < left)) {
+            /* (no longer than until a long press is due) */
+            if (!SDL_WaitEventTimeout(&s, press > 0 ? press : 1))
+                continue;
+        } else if (!(left < 0 ? SDL_WaitEvent(&s) : SDL_WaitEventTimeout(&s, left)))
             return 0;
         if (convert(&s, e))
             return 1;

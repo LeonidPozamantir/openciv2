@@ -117,6 +117,26 @@ Text is drawn with fonts that have the widths of Windows' Times New Roman, Arial
 New (the Liberation fonts, `data/native/fonts_win.bin`), so it is laid out as the original's on
 Windows.
 
+## Touch screens
+
+On a touch screen (a Windows or Linux laptop's or tablet's; the phones' and tablets' apps) the
+fingers are gestures, not SDL's mouse made from the first one (`src/host/touch.c`, in the
+desktop builds' host `host_sdl.c`), with the browser version's rules for one finger
+([BROWSER.md](BROWSER.md#phones-and-tablets)) and more:
+
+- a tap: the left button's click, given when the finger lifts;
+- a finger moved 10 of the game's pixels or more: a drag with the left button held (a unit's Go
+  To path); other fingers are ignored meanwhile;
+- a finger held half a second without moving: the right button's click;
+- two fingers spread apart: *Zoom In* (the game's key Z) each time their distance grows by a
+  quarter; pinched together: *Zoom Out* (X);
+- two fingers tapped (within half a second, neither spread nor pinched): the right button's
+  click between them;
+- three fingers tapped: the on-screen keyboard shown or hidden, where the system has one (for a
+  city's or a leader's name).
+
+`tests/touch_test.c` (`make test`) checks each gesture's mouse and keys.
+
 ## Settings
 
 The game's main menu has one more choice after View Credits, *Settings*, where the
