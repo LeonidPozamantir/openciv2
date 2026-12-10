@@ -1592,8 +1592,8 @@ void __cdecl game_advance_turn(int civ)
     game_spawn_barbarians();
     game_update_global_warming();
     civ_update_power_ranks();
-    if (game.multiplayer == '\0') {
-      civ_check_throne_room_upgrade();
+    if ((game.multiplayer == '\0') && ((autoplay.active == 0) || (getenv("CIV2_TEST_AUTOPLAY") == 0))) {
+      civ_check_throne_room_upgrade();   /* (not in tests of the AI: extras_test_autoplay) */
     }
   }
   game.turn++;
@@ -2358,6 +2358,7 @@ void __cdecl game_play_loop(void)
 {
   bool pbem_saved;
   bool human_moved;
+  byte test_humans;
   int retired;
   uptr civ;
   byte saved_human_civ;
@@ -2445,9 +2446,25 @@ void __cdecl game_play_loop(void)
             win_dispatch_all_paints();
           }
           play_loop_casualty_popup(&dialog2);
-          civ_process_turn(civ);
+          if (extras_test_autoplay((int)civ)) {
+            /* (tests of the AI: the human's civ as the computer's) */
+            test_humans = game.human_players;
+            game.human_players = 0;
+            civ_process_turn(civ);
+            game.human_players = test_humans;
+          }
+          else {
+            civ_process_turn(civ);
+          }
         }
-        if ((1 << ((byte)civ & 0x1f) & (uint)game.human_players) == 0) {
+        if (extras_test_autoplay((int)civ)) {
+          test_humans = game.human_players;
+          game.human_players = 0;
+          ai_process_civ_units();
+          game.human_players = test_humans;
+          human_moved = true;
+        }
+        else if ((1 << ((byte)civ & 0x1f) & (uint)game.human_players) == 0) {
           if (((1 << ((byte)civ & 0x1f) & (uint)game.human_players) == 0) &&
              (ai_process_civ_units(), game.multiplayer == 1)) {
             dialog2.close();

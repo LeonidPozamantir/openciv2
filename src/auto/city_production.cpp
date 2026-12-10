@@ -338,6 +338,8 @@ static iptr city_choose_production_barbarian(iptr city)
   return unit_type2;
 }
 
+int __cdecl ai_city_enemy_near(int city,int civ);   /* ai.cpp, B47 */
+
 /* Part of city_choose_production (00498e8b): the defenders the city needs
    (defense_need, defense_urgent) and its naval units. */
 static void city_choose_production_defense_need(ChooseProdState *s,iptr city)
@@ -352,7 +354,7 @@ static void city_choose_production_defense_need(ChooseProdState *s,iptr city)
   int defenders;
   int size_per_defender;
 
-  under_threat = 0;
+  under_threat = ai_fix(47,(int)s->civ) ? ai_city_enemy_near(city,s->civ) : 0;   /* B47 */
   s->defense_urgent = 0;
   s->defense_need = 0;
   unit = tile_first_unit((int)cities[city].x,(int)cities[city].y);
@@ -382,7 +384,8 @@ static void city_choose_production_defense_need(ChooseProdState *s,iptr city)
     else {
       size_per_defender--;
     }
-    if ((s->threatened == 0) && (*(char *)&civs[s->civ].continent_flags[s->landmass2] == '\0')) {
+    if ((s->threatened == 0) && (*(char *)&civs[s->civ].continent_flags[s->landmass2] == '\0') &&
+        (under_threat == 0)) {
       extra_defender = 0;
     }
     else {

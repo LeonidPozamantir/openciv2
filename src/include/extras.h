@@ -95,6 +95,15 @@ EXTRAS_C const char *plat_text_codepage_name(void);
 
 /* src/game/extras.cpp */
 EXTRAS_C void extras_load(void);                /* the settings: at start, and as the Settings change them */
+/* Tests of the AI (CIV2_TEST_AUTOPLAY=N, replays only): 1 if civ is a human's
+   whose turn the computer plays, for N turns (src/auto/game.cpp: game_play_loop;
+   the other civs still taking it for a human's; the pop-ups off, as the
+   original's autoplay); at its turn a line of each civ's state in the log */
+EXTRAS_C int extras_test_autoplay(int civ);
+/* An AI fix (B43 to B50) for the decisions of civ: bugfix_state(n), and in a
+   test (CIV2_TEST_AI_FIX_CIVS=mask of civs) only for those civs, so that the
+   fixed and the unfixed AIs play in the same game (docs/DEVELOPMENT.md) */
+EXTRAS_C int ai_fix(int n, int civ);
 /* the bug fixes (docs/BUGS.md): plat_fixes from [OpenCiv2] FixBugs= and
    Fix.B<n>=, where plat_fixes_allowed (src/platform/main.c: not with
    CIV2_CLASSIC=1, in replays but with CIV2_TEST_FIXES, in the unit tests);

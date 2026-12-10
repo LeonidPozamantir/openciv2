@@ -72,6 +72,14 @@ match anyway, or a crash. A **state** fix stays off in network games whatever it
 | `Fix.B40` | state | [A popup closes by itself after 20 seconds, also in a single-player game](#b40-a-popup-closes-by-itself-after-20-seconds-also-in-a-single-player-game) |
 | `Fix.B41` | UI only | [Music and Sound Effects off, the menus' theme and the videos still play](#b41-music-and-sound-effects-off-the-menus-theme-and-the-videos-still-play) |
 | `Fix.B42` | state | [The power graph is empty in a short scenario, and flat at its top for a large empire](#b42-the-power-graph-is-empty-in-a-short-scenario-and-flat-at-its-top-for-a-large-empire) |
+| `Fix.B43` | state | [When a human leads, the AI's ships find no city to invade](#b43-when-a-human-leads-the-ais-ships-find-no-city-to-invade) |
+| `Fix.B44` | state | [A loaded transport at an enemy city never asks for more troops](#b44-a-loaded-transport-at-an-enemy-city-never-asks-for-more-troops) |
+| `Fix.B45` | state | [An AI at war with a human attacks only when an attitude test passes](#b45-an-ai-at-war-with-a-human-attacks-only-when-an-attitude-test-passes) |
+| `Fix.B46` | state | [An attack on a city or fortress is valued by the cost of every unit there](#b46-an-attack-on-a-city-or-fortress-is-valued-by-the-cost-of-every-unit-there) |
+| `Fix.B47` | state | [A city's defenders take no account of enemies nearby](#b47-a-citys-defenders-take-no-account-of-enemies-nearby) |
+| `Fix.B48` | state | [An attack draws the attackers out of the cities around it](#b48-an-attack-draws-the-attackers-out-of-the-cities-around-it) |
+| `Fix.B49` | state | [A transport moving to land troops ignores an undefended enemy city](#b49-a-transport-moving-to-land-troops-ignores-an-undefended-enemy-city) |
+| `Fix.B50` | state | [An invasion ship looks at one city in eight each turn](#b50-an-invasion-ship-looks-at-one-city-in-eight-each-turn) |
 
 An earlier version's `Mode=Classic` (Settings' Mode page, now gone) becomes `FixBugs=0`
 at the next start, with Classic graphics and the additions off ([EXTRAS.md](EXTRAS.md#what-classic-mode-was)).
@@ -352,6 +360,129 @@ games: the state fixes are on there (MGE has no play by e-mail: docs/STATUS.md).
   the policy) decides. **State** (AI). No replay reaches this path (counted over the 41 replays).
 - **Saves:** none.
 - **Status: fixed** (`bugfix_state(24)`). With the fix off the game keeps the preset `0x21f238`.
+
+The AI's fixes B43 to B50 (from a review of the AI for a stronger opponent) were measured in
+games the computer played on every side (`CIV2_TEST_AUTOPLAY`, docs/DEVELOPMENT.md), new games
+at King from 2000 B.C. (accelerated start), the other fixes on:
+
+- **Computers with the fixes against computers without**, in the same games
+  (`CIV2_TEST_AI_FIX_CIVS`: civs 2 to 4 or 5 to 7, 16 worlds each way, 100 turns): no difference
+  (15.3 against 15.4 cities, 70.8 against 69.8 citizens; the fixed side larger in 14 of 32).
+- **Every computer with the fixes or none, against the human's civilization** (played by the
+  computer without them both times; 12 worlds, 150 turns): the human ends a little smaller
+  (29.3 citizens against 33.9, 5.0 cities against 5.7; smaller in 6 worlds, larger in 4), leads
+  fewer turns (19 against 31), and is at war a little longer (105 turns against 99); the
+  computers end a little larger (210 citizens against 199). Small next to the worlds'
+  differences: these fixes make the AI play as it was meant to, not a much stronger one.
+
+### B43. When a human leads, the AI's ships find no city to invade
+- **Where:** `src/auto/ai.cpp`, `ai_orders_ship_goal_war` (part of `ai_unit_choose_orders`,
+  00538a29), line 3957. A ship carrying troops looks for a foreign city on another landmass;
+  when the strongest civilization (`civ_by_rank[7]`) is a human's, only its cities are meant to
+  count, so that the computers gang up on the leader:
+  ```cpp
+  ((game.human_players & 1 << civ_by_rank[7]) == 0 || civ_by_rank[7] == civ)
+  ```
+  `civ` is the ship's own civilization; the city's owner is `civ2`.
+- **What goes wrong:** the computer is never the human leader, so whenever a human leads no
+  city passes, and the computers' invasion ships find no target at all: the leading player, the
+  one they should invade, is the one they never do.
+- **Source:** our code (reading the AI for a stronger opponent); the same test is in the
+  original's code (`re/decomp.c`: `game.civ_by_rank[7] == uVar9`, `uVar9` the ship's civ).
+- **Fix:** compare with the city's owner. **State.**
+- **Saves:** none.
+- **Status: fixed** (`bugfix_state(43)`).
+
+### B44. A loaded transport at an enemy city never asks for more troops
+- **Where:** `src/auto/ai.cpp`, `ai_orders_transport_unload` (part of `ai_unit_choose_orders`),
+  line 4153. A transport with no room left on a square with a city wants more units when the
+  city's owner is hostile; the owner is in `y`, but the test is given `civ2`, which there holds
+  the square's unit owner (-1 on a city square with no units):
+  ```cpp
+  (y = tile_city_owner(x,y2), -1 < y) && (civ2 != civ) && (y = diplo_is_hostile(civ,civ2), y != 0)
+  ```
+- **What goes wrong:** the test never passes, so a landing at an enemy city is never followed up.
+- **Source:** our code; the same in the original (`re/decomp.c`:
+  `thunk_diplo_is_hostile(uVar9,local_78)`, `local_78` the unit owner of the loop's test).
+- **Fix:** the city's owner. **State.**
+- **Saves:** none.
+- **Status: fixed** (`bugfix_state(44)`).
+
+### B45. An AI at war with a human attacks only when an attitude test passes
+- **Where:** `src/auto/ai.cpp`, `ai_orders_move_attack_score` (part of `ai_unit_choose_orders`),
+  line 4941. Before attacking a human's unit or city with no ceasefire or peace, the computer
+  needs `reputation * 5 + attitude + rand(0..19) - 10 > 50` (except units of one AI role); it
+  never needs it against a computer.
+- **What goes wrong:** in the original the aggression bug (B3) kept every attitude at its most
+  hostile, so the test passed. With B3 fixed the attitudes are what the game makes them, the
+  test often fails, and a computer at war with you lets your units and cities alone: our games
+  are more peaceful than the original's for that reason alone.
+- **Source:** our code (the AI review after B3).
+- **Fix:** at war (`TREATY_WAR`) no test; without a treaty but not at war, as before. **State.**
+- **Saves:** none.
+- **Status: fixed** (`bugfix_state(45)`).
+
+### B46. An attack on a city or fortress is valued by the cost of every unit there
+- **Where:** `src/auto/ai.cpp`, `ai_orders_move_attack_score`, line 4964: an attack's value is
+  its strength times the cost of the units on the target square (`unit_stack_sum(unit3,0)`) plus
+  one, over the attacker's cost, times 3 at a city.
+- **What goes wrong:** the stack's cost is what the attack wins where the whole stack dies with
+  its defender, in the open. In a city, a fortress or an airbase only the defender dies, yet a
+  city of six units is valued as six victories: the computer throws its weak units at its best
+  defended targets and loses them.
+- **Source:** our code (the AI review).
+- **Fix:** in a city, a fortress or an airbase (as `unit_resolve_attack` decides it), the
+  defender's cost only. **State.**
+- **Saves:** none.
+- **Status: fixed** (`bugfix_state(46)`).
+
+### B47. A city's defenders take no account of enemies nearby
+- **Where:** `src/auto/city_production.cpp`, `city_choose_production_defense_need` (part of
+  `city_choose_production`, 00498e8b): a local `under_threat` makes a city want a defender each 3
+  citizens instead of 4, but it is set to 0 and never changed; and `src/auto/ai.cpp`,
+  `ai_orders_city_guard`, which keeps that many defenders, counts only an enemy next to the city.
+- **What goes wrong:** a city wants its defenders by its size alone until an enemy stands at its
+  walls, too late to build them: a small city keeps one, and one landing takes it.
+- **Source:** our code (the AI review); `under_threat` is constant in the original's code too.
+- **Fix:** `under_threat` set when an enemy's unit (at war, or the barbarians') is within 3
+  squares (`ai_city_enemy_near`), which also asks for one more defender; the guards count it as
+  an enemy next to the city. **State.**
+- **Saves:** none.
+- **Status: fixed** (`bugfix_state(47)`).
+
+### B48. An attack draws the attackers out of the cities around it
+- **Where:** `src/auto/ai.cpp`, `ai_respond_to_attack` (0057febc): after an attack on one of its
+  units or cities, every land unit with attack and moves left within 7 squares (but defenders
+  in cities) is sent to the square attacked.
+- **What goes wrong:** the units leave their own cities even with an enemy next to them or with
+  nobody left behind: one probe empties the cities around it.
+- **Source:** our code (the AI review).
+- **Fix:** a unit in a city of its own stays when the city has an enemy within 3 squares or would
+  be left with fewer than two units (`ai_respond_keeps_unit`). **State.**
+- **Saves:** none.
+- **Status: fixed** (`bugfix_state(48)`).
+
+### B49. A transport moving to land troops ignores an undefended enemy city
+- **Where:** `src/auto/ai.cpp`, `ai_ship_best_landing_dir` (005312e4), line 601: the ship scores
+  its own square and the 8 next to it by the free land around each, with 12 more for an enemy
+  city with no units next to it; that bonus counts only for `dir == 8`, the ship's own square.
+- **What goes wrong:** a ship one move from a square next to an undefended city does not go
+  there; it lands where there is most land.
+- **Source:** our code (the AI review).
+- **Fix:** the bonus for each of the 9 squares. **State.**
+- **Saves:** none.
+- **Status: fixed** (`bugfix_state(49)`).
+
+### B50. An invasion ship looks at one city in eight each turn
+- **Where:** `src/auto/ai.cpp`, `ai_orders_ship_goal_war`, line 3949: the search for a target
+  city starts at the ship's `counter & 7` and steps by 8.
+- **What goes wrong:** a ship sees each city once in 8 turns, so it takes a poor target or none,
+  and misses a city left undefended. (In 1996 it saved time; now a search of every city is
+  nothing.)
+- **Source:** our code (the AI review).
+- **Fix:** every city each turn. **State.**
+- **Saves:** none.
+- **Status: fixed** (`bugfix_state(50)`).
 
 ## Diplomacy and multiplayer
 
