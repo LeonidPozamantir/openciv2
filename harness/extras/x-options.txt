@@ -3,8 +3,8 @@
 # choices hold for the run): its pages; the bug fixes unticked (at once, no
 # restart) and the page again; Classic graphics ticked (HD graphics being the
 # default: HD_BY_DEFAULT) and
-# sharp text off (the restart offered); the screen scale 2 (the restart
-# offered); Go To past foreign units, the
+# sharp text off (the restart offered); the page again, its button Screen
+# scale: 2 (the restart offered); Go To past foreign units, the
 # retirement year, the turn in the status panel off and gamma 150 chosen,
 # which hold at once: a saved game loaded without the turn after the year,
 # brighter; the Language page (each language by its own name: Greek and
@@ -38,8 +38,8 @@ key Down                    # Graphics and screen
 key Return
 wait 1000
 shot xo-f-graphics
-click 100 299               # Classic graphics: on (unticked by default: HD graphics)
-click 100 321               # Sharp text and interface: off
+click 100 317               # Classic graphics: on (unticked by default: HD graphics)
+click 100 339               # Sharp text and interface: off
 wait 500
 shot xo-g-graphics-chosen
 key Return
@@ -48,8 +48,10 @@ shot xo-i-restart
 key Down                    # Later
 key Return
 wait 1000
-key Down                    # Screen scale
-key Return
+key Return                  # Graphics and screen again
+wait 1000
+shot xo-i1-graphics-again
+key s                       # its button Screen scale
 wait 1000
 shot xo-i2-scale
 key Down Down               # 2: twice as large

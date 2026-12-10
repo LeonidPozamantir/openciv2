@@ -74,6 +74,8 @@ Graphica classica: picturae archetypi. Sine nota: graphica HD, picturae novae ma
 Textus et interfacies nitidi: textus, indices et moderamina plena albi resolutione (imagines auctae).
 @@openciv2.graphics.fullscreen_note
 Album plenum: pro fenestra quae album implet.
+@@openciv2.graphics.scale_note
+Magnitudo alvei: ludus in alveo subtiliter distincto auctus (nunc %d).
 @@openciv2.graphics.need_original
 Graphica classica fasciculis archetypis Civilization II egent: sine eis graphica HD semper adhibentur.
 @@openciv2.graphics.classic

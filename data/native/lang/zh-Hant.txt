@@ -75,6 +75,8 @@ OpenCiv2 會修正原版遊戲的錯誤：包括其規則、電腦玩家與介�
 清晰的文字與介面：文字、選單與控制項以螢幕的完整解析度顯示（圖片則放大）。
 @@openciv2.graphics.fullscreen_note
 全螢幕：取代填滿螢幕的視窗。
+@@openciv2.graphics.scale_note
+螢幕縮放：在高解析度螢幕上放大遊戲（目前 %d）。
 @@openciv2.graphics.need_original
 經典圖形需要原版 Civilization II 的檔案：沒有這些檔案時，HD 圖形會一直開啟。
 @@openciv2.graphics.classic

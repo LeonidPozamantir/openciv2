@@ -363,12 +363,14 @@ static int find_original(void)
     return r > 0;
 }
 
+static int page_scale(Choices *c);
+
 /* Graphics and screen: Classic graphics, sharp text and interface, full
-   screen.  1 if changed. */
+   screen; its button Screen scale opens page_scale.  1 if changed. */
 static int page_graphics(Choices *c)
 {
     char note[200];
-    int browser = plat_restart(0) == 2, result;
+    int browser = plat_restart(0) == 2, result, scale;
     Choices was = *c;
     Dialog d(0x4000);
     dialog_begin(d, extras_text("graphics.title"), 480);
@@ -382,13 +384,17 @@ static int page_graphics(Choices *c)
     overrides(2, note, sizeof note);
     if (note[0])
         paragraph(d, note, 0);
+    snprintf(note, sizeof note, extras_text("graphics.scale_note"), plat_scale < 1 ? 1 : plat_scale);
+    paragraph(d, note, 0);
     d.add_checkbox_option(extras_text("graphics.classic"), 0, !c->hd);
     d.add_checkbox_option(extras_text("graphics.sharp"), 1, c->sharp);
     if (!browser)
         d.add_checkbox_option(extras_text("graphics.fullscreen"), 2, c->fullscreen);
+    d.add_button(extras_text("options.scale"));
     result = d.show_modal(0);
     if (result != 0)
         return 0;
+    scale = d.result_extra == 1;
     if ((d.option_is_checked(1) != 0) != c->sharp) {
         c->sharp = d.option_is_checked(1) != 0;
         c->sharp_set = 1;
@@ -401,11 +407,15 @@ static int page_graphics(Choices *c)
         c->hd = 0;
     else if (!d.option_is_checked(0))
         c->hd = 1;
+    /* (Screen scale: the boxes as ticked, then its choices) */
+    if (scale)
+        page_scale(c);
     return memcmp(&was, c, sizeof was) != 0;
 }
 
-/* Screen scale: Automatic (Scale=0) or 1 to 4 pixels of the screen per
-   pixel of the game (src/platform/main.c).  1 if changed. */
+/* Screen scale (Graphics and screen's button): Automatic (Scale=0) or 1 to
+   4 pixels of the screen per pixel of the game (src/platform/main.c).  1 if
+   changed. */
 static int page_scale(Choices *c)
 {
     static const char *const steps[] = {"scale.auto", "scale.one", "scale.two", "scale.three", "scale.four"};
@@ -562,7 +572,7 @@ static void offer_restart(const Choices *c)
         message(extras_text("restart.title"), extras_text("restart.failed"));
 }
 
-enum { P_FIXES, P_GRAPHICS, P_SCALE, P_RULES, P_LIMITS, P_INTERFACE, P_COLOURS, P_LANGUAGE };
+enum { P_FIXES, P_GRAPHICS, P_RULES, P_LIMITS, P_INTERFACE, P_COLOURS, P_LANGUAGE };
 
 void options_dialog(void)
 {
@@ -581,7 +591,6 @@ void options_dialog(void)
             d.add_line(extras_text("options.kept"), -1, -1, -1, 0);
             d.add_option(extras_text("options.fixes"), P_FIXES, 0);
             d.add_option(extras_text("options.graphics"), P_GRAPHICS, 0);
-            d.add_option(extras_text("options.scale"), P_SCALE, 0);
             d.add_option(extras_text("options.rules"), P_RULES, 0);
             d.add_option(extras_text("options.limits"), P_LIMITS, 0);
             d.add_option(extras_text("options.interface"), P_INTERFACE, 0);
@@ -601,12 +610,6 @@ void options_dialog(void)
             break;
         case P_GRAPHICS:
             if (page_graphics(&now)) {
-                write_choices(&now, &was);
-                offer_restart(&now);
-            }
-            break;
-        case P_SCALE:
-            if (page_scale(&now)) {
                 write_choices(&now, &was);
                 offer_restart(&now);
             }

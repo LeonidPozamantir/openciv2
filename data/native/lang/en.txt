@@ -74,6 +74,8 @@ Classic graphics: the original's pictures. Unticked: HD graphics, new art for th
 Sharp text and interface: text, menus and controls at the screen's full resolution (the pictures enlarged).
 @@openciv2.graphics.fullscreen_note
 Full screen: instead of a window filling the screen.
+@@openciv2.graphics.scale_note
+Screen scale: the game enlarged on a high-resolution screen (now %d).
 @@openciv2.graphics.need_original
 Classic graphics need the original Civilization II files: without them HD graphics are always on.
 @@openciv2.graphics.classic

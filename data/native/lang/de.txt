@@ -73,6 +73,8 @@ Klassische Grafik: die Bilder des Originals. Ohne Häkchen: HD-Grafik, neue Grafi
 Scharfe Schrift und Oberfläche: Text, Menüs und Bedienelemente in der vollen Auflösung des Bildschirms (die Bilder vergrößert).
 @@openciv2.graphics.fullscreen_note
 Vollbild: statt eines Fensters, das den Bildschirm ausfüllt.
+@@openciv2.graphics.scale_note
+Bildschirmskalierung: das Spiel auf einem hochauflösenden Bildschirm vergrößert (jetzt %d).
 @@openciv2.graphics.need_original
 Klassische Grafik braucht die Originaldateien von Civilization II: ohne sie ist die HD-Grafik immer eingeschaltet.
 @@openciv2.graphics.classic

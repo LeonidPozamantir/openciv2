@@ -79,6 +79,8 @@ Klasika grafiko: la bildoj de la originalo. Sen marko: HD-grafiko, nova arto por
 Akra teksto kaj interfaco: teksto, menuoj kaj regiloj je la plena distingivo de la ekrano (la bildoj pligrandigitaj).
 @@openciv2.graphics.fullscreen_note
 Plena ekrano: anstataý fenestro, kiu plenigas la ekranon.
+@@openciv2.graphics.scale_note
+Ekrana skalo: la ludo pligrandigita sur alt-distingiva ekrano (nun %d).
 @@openciv2.graphics.need_original
 Klasika grafiko bezonas la originalajn dosierojn de Civilization II: sen ili la HD-grafiko æiam estas þaltita.
 @@openciv2.graphics.classic

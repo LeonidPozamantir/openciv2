@@ -110,7 +110,7 @@ display's Scale in Settings > Display, as the original is enlarged there, to the
 step: 100% 1 (the original's look), 150% and 200% 2, 300% 3. Elsewhere it is the step that
 brings the game nearest the original's 1024×768 (in area), leaving it at least 800×560: a
 MacBook Air's window 3 (the game at 980×594), a 4K screen 3 (1280×720), 2560×1440 2
-(1280×720), 1920×1080 1. Settings' *Screen scale* chooses the step instead (Automatic, 1, 2, 3 or
+(1280×720), 1920×1080 1. Settings' *Graphics and screen*, its button *Screen scale*, chooses the step instead (Automatic, 1, 2, 3 or
 4; `Scale=` in `CIV.INI`, 0 automatic); it takes effect the next time the game starts. The game is never made smaller than 640×480.
 
 Text is drawn with fonts that have the widths of Windows' Times New Roman, Arial and Courier
@@ -134,14 +134,14 @@ what can be chosen, each opening a dialog of its own (OK writes the choices, Can
   unticked, the default: [HD graphics](#hd-graphics), `Graphics=HD`, at the screen's own
   density, the art that comes with OpenCiv2: see [HD-GRAPHICS.md](HD-GRAPHICS.md); where
   `Graphics=` is unset HD graphics, `HD_BY_DEFAULT`'s); [sharp text and interface](#sharp-text-and-interface)
-  (`SharpText=`, on by default); full screen (`FullScreen=`).  The graphics choose the music
+  (`SharpText=`, on by default); full screen (`FullScreen=`); its button *Screen scale*:
+  Automatic (`Scale=0`, the default) or 1 to 4 of the screen's pixels each way per pixel of
+  the game ([above](#screen-scale)), the page saying the step the game has now.  The graphics choose the music
   too: with HD graphics OpenCiv2's own first, with Classic graphics the game folder's
   `Music\TrackNN` first ([NO-INSTALL.md](NO-INSTALL.md#music)).  Where the game folder lacks the
   original's pictures, Classic graphics are unticked with the note "Classic graphics need the
   original Civilization II files"; ticking them then opens a dialog that offers to find those
   files ([below](#classic-graphics-without-the-original-files)).
-- **Screen scale**: Automatic (`Scale=0`, the default) or 1 to 4 of the screen's pixels each way
-  per pixel of the game ([above](#screen-scale)); the dialog says the step the game has now.
 - **Rule changes** and **Limits**: the [rule changes](#rule-changes) and the limits.
 - **Interface additions**: the additions above.
 - **Colours and messages**: the colour correction (`Gamma=`, `Brightness=`, `Contrast=`) and

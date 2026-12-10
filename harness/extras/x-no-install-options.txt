@@ -27,7 +27,7 @@ key Down                    # Graphics and screen
 key Return
 wait 1000
 shot nio-d-graphics
-click 100 326               # Classic graphics: ticked
+click 100 344               # Classic graphics: ticked
 wait 500
 shot nio-e-graphics-ticked
 key Return                  # OK: the original's files needed
@@ -42,7 +42,7 @@ wait 1000
 key Return                  # Graphics and screen again: Classic graphics unticked
 wait 1000
 shot nio-h-graphics-again
-click 100 326               # Classic graphics: ticked
+click 100 344               # Classic graphics: ticked
 key Return
 wait 1000
 key Return                  # Find the original files...: not in a test run
