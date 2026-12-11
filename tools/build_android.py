@@ -57,7 +57,7 @@ def sdl_lib(abi):
         run(['cmake', '-S', SDL, '-B', b, '-DCMAKE_TOOLCHAIN_FILE=' + os.path.join(NDK, 'build', 'cmake',
                                                                                'android.toolchain.cmake'),
              '-DANDROID_ABI=' + abi, '-DANDROID_PLATFORM=android-%d' % API, '-DCMAKE_BUILD_TYPE=Release',
-             '-DSDL_SHARED=ON', '-DSDL_STATIC=OFF', '-DSDL_TEST=OFF', '-DSDL_HIDAPI=OFF'])
+             '-DSDL_SHARED=ON', '-DSDL_STATIC=OFF', '-DSDL_TEST=OFF'])
         run(['cmake', '--build', b, '-j', os.environ.get('JOBS', '2')])
     inc = [os.path.join(SDL, 'include')] + glob.glob(os.path.join(b, 'include-config-*', 'SDL2')) + \
         glob.glob(os.path.join(b, 'include', 'SDL2'))

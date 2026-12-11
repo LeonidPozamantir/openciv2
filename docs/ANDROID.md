@@ -44,6 +44,16 @@ minute and a half later and after a tap, and that the log has no crash
 the runners have it, runs the test there, and keeps the APK, the screenshots
 and the log as the run's artifacts.
 
+Without KVM, Redroid (Android in a Docker container on the host's own kernel)
+runs it on an x86-64 Linux machine: the kernel's binder module loaded (`sudo
+modprobe binder_linux devices=binder,hwbinder,vndbinder`), `docker run -d
+--privileged --name redroid -p 127.0.0.1:5555:5555
+redroid/redroid:11.0.0-latest androidboot.redroid_width=1280
+androidboot.redroid_height=720`, the binder devices opened to Android's
+services (`docker exec redroid chmod 666 /dev/binder /dev/hwbinder
+/dev/vndbinder`, where the host made them root's only), then `adb connect
+127.0.0.1:5555` and `ANDROID_SERIAL=127.0.0.1:5555 sh tools/android_smoke.sh`.
+
 ## Not yet
 
 - The app's own icon (SDL's for now).
