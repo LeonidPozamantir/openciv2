@@ -102,6 +102,11 @@ u32 HOST(usable_size)(Host *h, u32 w, u32 hh)
     PUT32(hh, (u32)b);
     return r;
 }
+u32 HOST(full_screen)(Host *h, u32 set)
+{
+    (void)h;
+    return (u32)host_full_screen((int)set);
+}
 u32 HOST(open_maximized_window)(Host *h, u32 w, u32 hh, u32 scale)
 {
     int32_t a = 0, b = 0;

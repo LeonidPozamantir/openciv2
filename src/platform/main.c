@@ -125,6 +125,18 @@ void plat_present_now(void)
    as View > Arrange Windows does (where the game would take the command). */
 static int want_scale, resize_w, resize_h;
 
+/* Full screen or a window, as Alt+Enter (or macOS' green button) left it:
+   [OpenCiv2] FullScreen= for the next start (not in a replay). */
+static void remember_full_screen(void)
+{
+    int f = host_full_screen(-1);
+    if (f < 0 || f == plat_fullscreen)
+        return;
+    plat_fullscreen = f;
+    if (!plat_replay)
+        WritePrivateProfileStringA("OpenCiv2", "FullScreen", f ? "1" : "0", "CIV.INI");
+}
+
 static void resize_desktop(void)
 {
     int k = host_desktop_scale(resize_w, resize_h, want_scale), w = resize_w / k, h = resize_h / k, id;
@@ -215,6 +227,7 @@ int msg_pump_events(int wait)
         case HOST_EV_RESIZE:
             resize_w = e.x;
             resize_h = e.y;
+            remember_full_screen();
             break;
         }
     }
@@ -351,7 +364,7 @@ int main(int argc, char **argv)
             window_open = plat_native_menu = 1;
         } else if (scale) {
             plat_fullscreen = 0;
-        } else if (fullscreen) {
+        } else if (fullscreen && classic) {
             if (host_display_size(&dw, &dh) && dw >= 800 && dh >= 600) {
                 full = k = host_desktop_scale(dw, dh, want);
                 screen_w = dw / k;
@@ -363,6 +376,9 @@ int main(int argc, char **argv)
             screen_h = dh;
             plat_scale = want_scale = k;
             window_open = 1;
+            /* (full screen once the desktop follows the window) */
+            if (fullscreen && host_full_screen(1) < 0)
+                plat_fullscreen = 0;
         }
     }
     if (plat_replay && getenv("CIV2_TEST_FULL") && *getenv("CIV2_TEST_FULL")) {

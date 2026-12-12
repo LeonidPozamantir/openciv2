@@ -15,7 +15,7 @@ first: `data/native/hd`, below) and packed with every release (beside the progra
 Linux and macOS, in the Windows program's resources, unpacked into its `data`, and on the
 browser version's site), so the game itself downloads nothing.  HD graphics are on by
 default: a fresh game shows them from its first start.  For the original's look, in the game's
-main menu choose *Settings*, then *Graphics and screen*, tick *Classic graphics* and OK
+main menu choose *Settings*, then *Graphics*, tick *Classic graphics* and OK
 (docs/EXTRAS.md, "Settings"): the game offers to restart, which turns them off (unticked again,
 back on).  Otherwise:
 

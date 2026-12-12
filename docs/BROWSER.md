@@ -247,7 +247,7 @@ version does: `make web` makes the art first (`make hd-art`: `data/native/hd`, n
 repository) and puts it (and, where present, the local staging folder `data/native/hd-extra`) on the site as one
 file, `hd/art.bin` (about 50 MB, its files listed in
 `hd/index.json`; the art's licence beside it). HD graphics are the default: unless *Classic
-graphics* is ticked in Settings (Graphics and screen), as the game starts the page fetches that file (the browser's cache keeps
+graphics* is ticked in Settings (Graphics), as the game starts the page fetches that file (the browser's cache keeps
 it) and puts the pictures into the game's files, where the game reads them. Art an earlier
 version downloaded and kept in the browser's storage (IndexedDB, 250 MB) is removed at a start.
 

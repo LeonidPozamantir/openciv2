@@ -36,7 +36,7 @@ Gespeichert in CIV.INI, unter [OpenCiv2].
 @@openciv2.options.fixes
 Fehlerbehebungen
 @@openciv2.options.graphics
-Grafik und Bildschirm
+Grafik
 @@openciv2.options.scale
 Bildschirmskalierung
 @@openciv2.options.rules
@@ -66,29 +66,27 @@ Jede Fehlerbehebung lässt sich einzeln in CIV.INI unter [OpenCiv2] ein- oder aus
 @@openciv2.fixes.fix
 Die Fehler des Originalspiels beheben
 @@openciv2.graphics.title
-Grafik und Bildschirm
+Grafik
 @@openciv2.graphics.classic_note
 Klassische Grafik: die Bilder des Originals. Ohne Häkchen: HD-Grafik, neue Grafiken für die Karte, in der vollen Auflösung des Bildschirms.
 @@openciv2.graphics.sharp_note
 Scharfe Schrift und Oberfläche: Text, Menüs und Bedienelemente in der vollen Auflösung des Bildschirms (die Bilder vergrößert).
-@@openciv2.graphics.fullscreen_note
-Vollbild: statt eines Fensters, das den Bildschirm ausfüllt.
-@@openciv2.graphics.scale_note
-Bildschirmskalierung: das Spiel auf einem hochauflösenden Bildschirm vergrößert (jetzt %d).
 @@openciv2.graphics.need_original
 Klassische Grafik braucht die Originaldateien von Civilization II: ohne sie ist die HD-Grafik immer eingeschaltet.
 @@openciv2.graphics.classic
 Klassische Grafik
 @@openciv2.graphics.sharp
 Scharfe Schrift und Oberfläche
-@@openciv2.graphics.fullscreen
-Vollbild
 @@openciv2.scale.title
 Bildschirmskalierung
 @@openciv2.scale.note
 Auf einem hochauflösenden Bildschirm wird das Spiel größer gezeichnet und bleibt scharf: jeder seiner Pixel 2x2, 3x3 oder 4x4 Pixel des Bildschirms.
 @@openciv2.scale.auto_note
-Automatisch: unter Windows nach seiner Anzeigeskalierung (Einstellungen > Anzeige), sonst nach der Größe des Bildschirms. Derzeit wird das Spiel mit %d gezeichnet.
+Automatisch: unter Windows nach seiner Anzeigeskalierung (Einstellungen > Anzeige), sonst nach der Größe des Bildschirms.
+@@openciv2.scale.fullscreen_note
+Im Vollbild ist am meisten Platz: Alt+Eingabe wechselt zwischen Vollbild und Fenster (auf dem Mac auch Ctrl+Cmd+F), und das Spiel startet so, wie es verlassen wurde.
+@@openciv2.scale.limited
+%d passt nicht in das Fenster des Spiels: Es braucht mindestens 640x480 eigene Pixel und wird daher mit %d gezeichnet. Im Vollbild (Alt+Eingabe) ist mehr Platz.
 @@openciv2.scale.auto
 Automatisch
 @@openciv2.scale.one

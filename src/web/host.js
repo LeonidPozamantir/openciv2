@@ -501,6 +501,8 @@ export async function runGame(opts) {
             dv().setInt32(ph, Math.floor(screen.height * dpr()), true);
             return 1;
         },
+        // (full screen: the page's own, not Alt+Enter's)
+        host_full_screen: () => -1,
         host_usable_size: (pw, ph) => {
             const [w, h] = viewport();
             dv().setInt32(pw, w, true);

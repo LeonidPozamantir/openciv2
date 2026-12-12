@@ -37,7 +37,7 @@ Servantur in CIV.INI, sub [OpenCiv2].
 @@openciv2.options.fixes
 Menda corrigenda
 @@openciv2.options.graphics
-Graphica et album
+Graphica
 @@openciv2.options.scale
 Magnitudo alvei
 @@openciv2.options.rules
@@ -67,29 +67,27 @@ Quaeque correctio sola in CIV.INI, sub [OpenCiv2], adhiberi aut omitti potest: F
 @@openciv2.fixes.fix
 Menda ludi archetypi corrigere
 @@openciv2.graphics.title
-Graphica et Album
+Graphica
 @@openciv2.graphics.classic_note
 Graphica classica: picturae archetypi. Sine nota: graphica HD, picturae novae mappae, plena albi resolutione.
 @@openciv2.graphics.sharp_note
 Textus et interfacies nitidi: textus, indices et moderamina plena albi resolutione (imagines auctae).
-@@openciv2.graphics.fullscreen_note
-Album plenum: pro fenestra quae album implet.
-@@openciv2.graphics.scale_note
-Magnitudo alvei: ludus in alveo subtiliter distincto auctus (nunc %d).
 @@openciv2.graphics.need_original
 Graphica classica fasciculis archetypis Civilization II egent: sine eis graphica HD semper adhibentur.
 @@openciv2.graphics.classic
 Graphica classica
 @@openciv2.graphics.sharp
 Textus et interfacies nitidi
-@@openciv2.graphics.fullscreen
-Album plenum
 @@openciv2.scale.title
 Magnitudo Alvei
 @@openciv2.scale.note
 In album subtilis resolutionis ludus maior pingitur, ut acutus maneat: quodque eius punctum 2x2, 3x3 aut 4x4 albi.
 @@openciv2.scale.auto_note
-Sua sponte: in Windows secundum eius magnitudinem (Settings > Display), alibi secundum albi magnitudinem. Ludus nunc ad %d pingitur.
+Sua sponte: in Windows secundum eius magnitudinem (Settings > Display), alibi secundum albi magnitudinem.
+@@openciv2.scale.fullscreen_note
+Totum album plurimum spatii praebet: Alt+Enter inter totum album et fenestram mutat (in Mac etiam Ctrl+Cmd+F), et ludus incipit ut relictus est.
+@@openciv2.scale.limited
+%d in fenestra ludi non capitur: ludus saltem 640x480 punctorum suorum eget, itaque ad %d pingitur. Totum album (Alt+Enter) plus spatii praebet.
 @@openciv2.scale.auto
 Sua sponte
 @@openciv2.scale.one

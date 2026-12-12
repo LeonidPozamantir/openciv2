@@ -37,7 +37,7 @@ Kept in CIV.INI, under [OpenCiv2].
 @@openciv2.options.fixes
 Bug fixes
 @@openciv2.options.graphics
-Graphics and screen
+Graphics
 @@openciv2.options.scale
 Screen scale
 @@openciv2.options.rules
@@ -67,29 +67,27 @@ Each fix can be switched on or off by itself in CIV.INI, under [OpenCiv2]: Fix.B
 @@openciv2.fixes.fix
 Fix the original game's bugs
 @@openciv2.graphics.title
-Graphics and Screen
+Graphics
 @@openciv2.graphics.classic_note
 Classic graphics: the original's pictures. Unticked: HD graphics, new art for the map, at the screen's full resolution.
 @@openciv2.graphics.sharp_note
 Sharp text and interface: text, menus and controls at the screen's full resolution (the pictures enlarged).
-@@openciv2.graphics.fullscreen_note
-Full screen: instead of a window filling the screen.
-@@openciv2.graphics.scale_note
-Screen scale: the game enlarged on a high-resolution screen (now %d).
 @@openciv2.graphics.need_original
 Classic graphics need the original Civilization II files: without them HD graphics are always on.
 @@openciv2.graphics.classic
 Classic graphics
 @@openciv2.graphics.sharp
 Sharp text and interface
-@@openciv2.graphics.fullscreen
-Full screen
 @@openciv2.scale.title
 Screen Scale
 @@openciv2.scale.note
 On a high-resolution screen the game is drawn larger, so that it stays sharp: each of its pixels 2x2, 3x3 or 4x4 of the screen's.
 @@openciv2.scale.auto_note
-Automatic: on Windows by its display scale (Settings > Display), elsewhere by the screen's size. The game is drawn at %d now.
+Automatic: on Windows by its display scale (Settings > Display), elsewhere by the size of the screen.
+@@openciv2.scale.fullscreen_note
+Full screen leaves the most room: Alt+Enter switches between full screen and a window (on a Mac also Ctrl+Cmd+F), and the game starts as it was left.
+@@openciv2.scale.limited
+%d does not fit in the game's window: the game needs at least 640x480 of its own pixels, so it is drawn at %d. Full screen (Alt+Enter) leaves more room.
 @@openciv2.scale.auto
 Automatic
 @@openciv2.scale.one

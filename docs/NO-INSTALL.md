@@ -53,7 +53,7 @@ a picture library or `civ2.exe`: `synth_missing` in `src/platform/synth.c`, at t
 * HD graphics are on whatever `Graphics=`, `--hd` / `CIV2_HD` or `GraphicsDensity=` say (the
   density as asked, else the screen's; in a replay `CIV2_TEST_HD`'s, else 1); `CIV2_CLASSIC=1`
   keeps everything else original (its bugs, none of the additions, its caption and frame);
-* Settings shows *Classic graphics* (Graphics and screen) unticked, with the note
+* Settings shows *Classic graphics* (Graphics) unticked, with the note
   "Classic graphics need the original Civilization II files: without them HD graphics are always
   on." (`graphics.need_original`, in every shipped language); ticked, a dialog offers to find
   the original's files and copy those the game folder lacks into it, as the set-up does (an

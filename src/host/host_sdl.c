@@ -159,6 +159,37 @@ static int size_desktop(int32_t *w, int32_t *h, int scale)
     return make_texture(screen_w, screen_h) ? scale : 0;
 }
 
+int host_full_screen(int set)
+{
+    int now;
+    if (!window)
+        return -1;
+#if defined(_WIN32)
+    now = host_win_is_full_screen(window);
+#elif defined(__APPLE__)
+    now = host_mac_is_full_screen(window);
+#elif defined(__ANDROID__)
+    return -1;
+#else
+    now = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+#endif
+    if (set == 2)
+        set = !now;
+    if (set < 0 || set == now)
+        return now;
+#if defined(_WIN32)
+    if (set)
+        host_win_full_screen(window);
+    else
+        host_win_windowed(window);
+#elif defined(__APPLE__)
+    host_mac_full_screen(window);           /* (AppKit's: it switches) */
+#else
+    SDL_SetWindowFullscreen(window, set ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+#endif
+    return set;
+}
+
 void host_resize_desktop(int w, int h)
 {
     if (w == screen_w && h == screen_h)
@@ -494,6 +525,14 @@ static int convert(const SDL_Event *s, HostEvent *e)
             return 0;
         }
 #endif
+        /* Alt+Enter: full screen or a window (host_full_screen), not the
+           game's (F11 is its Demographics) */
+        if (s->key.keysym.sym == SDLK_RETURN && (s->key.keysym.mod & KMOD_ALT) &&
+            !(s->key.keysym.mod & (KMOD_CTRL | KMOD_GUI))) {
+            if (s->type == SDL_KEYDOWN && !s->key.repeat)
+                host_full_screen(2);
+            return 0;
+        }
         e->vk = vk_of_key(&s->key.keysym);
         if (!e->vk)
             return 0;

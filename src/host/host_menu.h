@@ -17,6 +17,9 @@ void host_menu_apply(SDL_Window *window, const HostMenuItem *items, int n);
 /* Windows: the window over the whole display, without its title bar and
    frame, its menu bar kept. */
 void host_win_full_screen(SDL_Window *window);
+/* ... back to a window with its frame, maximized; 1 if it is full screen */
+void host_win_windowed(SDL_Window *window);
+int host_win_is_full_screen(SDL_Window *window);
 /* Windows: the item id of a WM_COMMAND from the menu bar (an SDL_SysWMmsg), else 0. */
 int host_menu_syswm_command(const void *msg);
 /* macOS: an item was chosen (host_sdl.c turns it into HOST_EV_COMMAND). */
@@ -26,6 +29,8 @@ void host_mac_activate(void);
 /* macOS: the window to the system's full screen and back (as View > Full
    Screen, ctrl-cmd-F). */
 void host_mac_full_screen(SDL_Window *window);
+/* 1 if the window is in full screen (its own Space) */
+int host_mac_is_full_screen(SDL_Window *window);
 /* macOS: the window over the screen but the menu bar and the Dock (maximized). */
 void host_mac_fill_screen(SDL_Window *window);
 

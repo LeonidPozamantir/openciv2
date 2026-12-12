@@ -79,6 +79,11 @@ static inline int host_desktop_scale(int w, int h, int scale)
 int HOST_API(host_display_size)(int32_t *w, int32_t *h);
 /* ... and of its usable area: without the taskbar, dock or menu bar. */
 int HOST_API(host_usable_size)(int32_t *w, int32_t *h);
+/* Full screen or a window (Alt+Enter switches; [OpenCiv2] FullScreen=
+ * remembers it, src/platform/main.c): set 1 full screen, 0 a window, 2 the
+ * other one, -1 as it is.  Returns 1 full screen, 0 a window, -1 where the
+ * host has no such choice (the browser, Android). */
+int HOST_API(host_full_screen)(int set);
 /* A window of the system's own kind, where there is one (Windows, macOS):
  * mode 0 as is usual there (Windows: maximized; macOS: the screen below
  * the menu bar), 1 full screen, 2 a window.  The desktop is its size in
