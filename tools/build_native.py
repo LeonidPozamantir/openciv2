@@ -317,7 +317,7 @@ def main():
         # and OpenCiv2's own sound effects (src/platform/sound.c: sound_fallback).
         sources.append(os.path.join(ROOT, 'src', 'third_party', 'stb_vorbis', 'stb_vorbis.c'))
     if args.target.startswith('linux'):
-        sources += [os.path.join(ROOT, 'src', 'host', f) for f in ('host_sdl.c', 'touch.c', 'host_net.c', 'host_options.c', 'host_lang.c')]
+        sources += [os.path.join(ROOT, 'src', 'host', f) for f in ('host_sdl.c', 'touch.c', 'host_net.c', 'host_bot.c', 'host_options.c', 'host_lang.c')]
     sources += [os.path.join(ROOT, f) for f in t.get('extra', [])]
     # (the state headers too: src/data/state/*.h)
     headers = max(os.path.getmtime(h) for h in glob.glob(os.path.join(ROOT, 'src', '*', '*.h')) +

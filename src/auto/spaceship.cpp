@@ -86,6 +86,9 @@ i32 __cdecl spaceship_wnd_show_for_civ(int civ)
   i32 ret_addr;
   i32 eh_next;
   
+  if (bot_playing()) {
+    return 0;  /* (port) a bot plays: the status dialog instead, a question (docs/BOTS.md) */
+  }
   if (human_civ[0] == civ) {
     if (spaceship_launch_sprite_xs_block.spaceship_wnd == 0) {
       if (council_state.active == '\0') {

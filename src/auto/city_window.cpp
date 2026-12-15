@@ -3482,6 +3482,9 @@ void CityWindow::open(int city)
 {
   int flushing;
   
+  if ((city_turn.processing != 0) && bot_city_notice(city)) {
+    return;  /* (port) a bot's city: no window to wait on (docs/BOTS.md) */
+  }
   if ((city_turn.processing == 0) ||
      ((((((flushing = XD_InFlushSendBuffer(), flushing == 0 && (net.unit_create_busy == 0)) && (net.unit_delete_busy == 0)
          ) && (((net.city_create_busy == 0 && (net.city_delete_busy == 0)) &&

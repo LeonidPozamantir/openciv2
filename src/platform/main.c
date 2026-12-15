@@ -304,7 +304,16 @@ int main(int argc, char **argv)
                 setenv("CIV2_HD_ARG", argv[k][4] == '=' ? argv[k] + 5 : "1", 1);
             else if (!strcasecmp(argv[k], "--sharp") || !strncasecmp(argv[k], "--sharp=", 8))
                 setenv("CIV2_SHARP_ARG", argv[k][7] == '=' ? argv[k] + 8 : "1", 1);
-            else
+            else if (!strcasecmp(argv[k], "--new"))
+                setenv("CIV2_START", "new", 1);         /* src/game/start.cpp */
+            else if (!strncasecmp(argv[k], "--load=", 7) || !strncasecmp(argv[k], "--map=", 6)) {
+                char v[1100];
+                if (argv[k][2] == 'm' || argv[k][2] == 'M')
+                    snprintf(v, sizeof v, "map:%s", argv[k] + 6);
+                else
+                    snprintf(v, sizeof v, "load:%s", argv[k] + 7);
+                setenv("CIV2_START", v, 1);
+            } else
                 argv[n++] = argv[k];
         argc = n;
     }

@@ -859,6 +859,9 @@ void __cdecl wonder_show_movie(int wonder)
 {
   i32 ret_addr;
   
+  if (bot_playing()) {
+    return;  /* (port) a bot plays: no window to wait on (docs/BOTS.md) */
+  }
   snd_wave_stop_all();
   WonderMovieWindow movie_wnd2;
   blink.unit_active = 0;

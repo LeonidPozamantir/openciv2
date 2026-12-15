@@ -205,7 +205,10 @@ int __cdecl game_main_menu_loop(void)
       civ_reset_standing_goals(civ);
     }
     game_over_reason = 0;
-    if (net.lobby_launch_mode == -1) {
+    if ((net.lobby_launch_mode == -1) && ((choice = start_main_menu_choice()) >= 0)) {
+      /* (port) started with --new or --load=FILE (docs/BOTS.md) */
+    }
+    else if (net.lobby_launch_mode == -1) {
       ((SetupPicWindow *)((i8 *)&setup_picwnd_state.window))->show(1,6,1);
       choice = (int)menu_prefs.main_menu_choice[0];
       for (;;) {
@@ -2170,11 +2173,17 @@ uint __cdecl game_handle_game_over(void)
     break;
   case 5: ;
   }
+  if (bot_game_over(human_civ[0], game_over_reason)) {
+    /* (port) a bot: the score sent, the windows awaiting clicks not shown
+       and the Hall of Fame left to people (docs/BOTS.md) */
+  }
+  else {
   powergraph_show();
   if ((game.game_flags & GAME_OVER_SCORED) == 0) {
     civ_score_window_show(human_civ[0]);
     civ_rating_window_show(human_civ[0]);
     hall_of_fame_add_entry(human_civ[0]);
+  }
   }
   if (game.multiplayer == '\0') {
     if ((((game_over_reason == 1) || (game_over_reason == 2)) || (game_over_reason == 4)) ||
@@ -2487,7 +2496,7 @@ void __cdecl game_play_loop(void)
             game_player_move_loop();
             mp_turn_timer_stop(1);
           }
-          else {
+          else if (!bot_play_turn((int)civ)) {  /* (port) or a bot's (docs/BOTS.md) */
             game_player_move_loop();
           }
           human_moved = true;

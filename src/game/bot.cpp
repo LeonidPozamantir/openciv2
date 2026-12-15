@@ -1,0 +1,1382 @@
+/*
+ * (port) A program that plays the player's civilization (docs/BOTS.md):
+ * CIV2_BOT=command starts it (src/host/host_bot.c) once a game is under
+ * way; one JSON message a line each way over its standard input and output.
+ *
+ * The game sends: "hello" (the rules and the map's size) once; "turn" (what
+ * the civilization knows: itself, its units and cities, the squares it has
+ * seen, the units and cities of others there) at the start of each of its
+ * turns; "result" after each action; "question" when the game asks the
+ * player something (the bot answers it, even in the middle of an action);
+ * "message" for what the game only tells the player (in an action: in its
+ * result instead).  The bot sends actions until "end_turn".
+ *
+ * The actions are the human player's: the same functions the Orders menu,
+ * the map's moves and the city window call, so the rules, the questions and
+ * the messages are a human's.  The civilization stays a human player's for
+ * the other civilizations and the rules.
+ */
+#include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
+#include <string>
+#include "game.h"
+#include "utf8.h"
+#include "../host/codepages.h"
+extern "C" {
+#include "../host/host.h"
+}
+
+enum { BOT_OFF, BOT_RUNNING, BOT_GONE };
+
+static int state = BOT_OFF;
+static int bot_civ = -1;
+static int hello_sent;
+static int in_action;                   /* the messages go in the action's result */
+static std::string action_messages;     /* (JSON objects, comma separated) */
+static const char *name_for_city;       /* found_city's "name": the name dialog answered */
+static int choice_for_next = -1;        /* airlift's "city": the choice of cities answered */
+/* the command, read as the program starts (not during a turn: the unit
+   tests call the game's functions on a stack of their own, getenv's
+   crashing there) */
+static const char *const bot_command = getenv("CIV2_BOT");
+
+/* ---- writing JSON ---- */
+
+/* The game's text (its code page, characters outside it escaped:
+   src/include/utf8.h) as a JSON string. */
+static void put_text(std::string &o, const char *s)
+{
+    const unsigned short *page = codepage_table(plat_text_codepage_name());
+    if (!page)
+        page = codepage_1252;
+    o += '"';
+    if (s)
+        while (*s) {
+            unsigned char b = (unsigned char)*s;
+            unsigned c;
+            int len;
+            if (b == U8_ESC && s[1] && (c = u8_decode(s + 1, -1, &len)) != U8_BAD) {
+                o.append(s + 1, (size_t)len);
+                s += 1 + len;
+                continue;
+            }
+            s++;
+            if (b == '"' || b == '\\') {
+                o += '\\';
+                o += (char)b;
+            } else if (b < 0x20) {
+                char e[8];
+                snprintf(e, sizeof e, "\\u%04x", b);
+                o += e;
+            } else if (b < 0x80)
+                o += (char)b;
+            else {
+                c = codepage_to_unicode(page, b);
+                if (!c)
+                    c = 0xfffd;
+                if (c < 0x800) {
+                    o += (char)(0xc0 | c >> 6);
+                    o += (char)(0x80 | (c & 0x3f));
+                } else {
+                    o += (char)(0xe0 | c >> 12);
+                    o += (char)(0x80 | ((c >> 6) & 0x3f));
+                    o += (char)(0x80 | (c & 0x3f));
+                }
+            }
+        }
+    o += '"';
+}
+
+static void put(std::string &o, const char *fmt, ...)
+{
+    char b[512];
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(b, sizeof b, fmt, a);
+    va_end(a);
+    o += b;
+}
+
+/* A string id's text (the rules' names). */
+static void put_name(std::string &o, i32 string_id)
+{
+    char b[260] = "";
+    str_append_string_id(b, string_id);
+    put_text(o, b);
+}
+
+static void send(const std::string &o)
+{
+    std::string line = o + "\n";
+    if (state == BOT_RUNNING && host_bot_write(line.data(), (int)line.size()) < 0) {
+        plat_log("bot: its program has gone (writing)\n");
+        state = BOT_GONE;
+    }
+}
+
+/* ---- reading JSON: an object of numbers, strings, true/false/null and
+   arrays of numbers or strings (what the actions need) ---- */
+
+struct Value {
+    char key[32];
+    int kind;                   /* 'n' number, 's' string, 'a' array, 'b' true/false, 0 null */
+    double num;
+    std::string str;
+    double nums[32];
+    std::string strs[8];
+    int count;
+};
+
+struct Message {
+    Value v[16];
+    int n;
+    const Value *get(const char *key) const
+    {
+        for (int i = 0; i < n; i++)
+            if (!strcmp(v[i].key, key))
+                return &v[i];
+        return 0;
+    }
+    int has(const char *key) const { return get(key) != 0; }
+    int num(const char *key, int def) const
+    {
+        const Value *x = get(key);
+        return x && (x->kind == 'n' || x->kind == 'b') ? (int)x->num : def;
+    }
+    const char *str(const char *key) const
+    {
+        const Value *x = get(key);
+        return x && x->kind == 's' ? x->str.c_str() : 0;
+    }
+};
+
+static void skip_ws(const char *&p)
+{
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+        p++;
+}
+
+static int parse_string(const char *&p, std::string &out)
+{
+    if (*p != '"')
+        return 0;
+    p++;
+    out.clear();
+    while (*p && *p != '"') {
+        if (*p == '\\') {
+            p++;
+            switch (*p) {
+            case 'n': out += '\n'; break;
+            case 't': out += '\t'; break;
+            case 'r': break;
+            case 'b': case 'f': break;
+            case 'u': {
+                unsigned c = 0;
+                for (int i = 1; i <= 4; i++) {
+                    char h = p[i];
+                    if (!h)
+                        return 0;
+                    c = c * 16 + (unsigned)(h <= '9' ? h - '0' : (h | 0x20) - 'a' + 10);
+                }
+                p += 4;
+                if (c < 0x80)
+                    out += (char)c;
+                else if (c < 0x800) {
+                    out += (char)(0xc0 | c >> 6);
+                    out += (char)(0x80 | (c & 0x3f));
+                } else {
+                    out += (char)(0xe0 | c >> 12);
+                    out += (char)(0x80 | ((c >> 6) & 0x3f));
+                    out += (char)(0x80 | (c & 0x3f));
+                }
+                break;
+            }
+            case 0: return 0;
+            default: out += *p;
+            }
+            p++;
+        } else
+            out += *p++;
+    }
+    if (*p != '"')
+        return 0;
+    p++;
+    return 1;
+}
+
+static int parse_scalar(const char *&p, Value &v)
+{
+    char *end;
+    if (*p == '"') {
+        v.kind = 's';
+        return parse_string(p, v.str);
+    }
+    if (!strncmp(p, "true", 4)) { v.kind = 'b'; v.num = 1; p += 4; return 1; }
+    if (!strncmp(p, "false", 5)) { v.kind = 'b'; v.num = 0; p += 5; return 1; }
+    if (!strncmp(p, "null", 4)) { v.kind = 0; p += 4; return 1; }
+    v.num = strtod(p, &end);
+    if (end == p)
+        return 0;
+    v.kind = 'n';
+    p = end;
+    return 1;
+}
+
+static int parse(const char *p, Message &m)
+{
+    m.n = 0;
+    skip_ws(p);
+    if (*p++ != '{')
+        return 0;
+    skip_ws(p);
+    if (*p == '}')
+        return 1;
+    for (;;) {
+        std::string key;
+        Value &v = m.v[m.n];
+        skip_ws(p);
+        if (m.n == 16 || !parse_string(p, key))
+            return 0;
+        snprintf(v.key, sizeof v.key, "%s", key.c_str());
+        skip_ws(p);
+        if (*p++ != ':')
+            return 0;
+        skip_ws(p);
+        v.count = 0;
+        if (*p == '[') {
+            p++;
+            v.kind = 'a';
+            skip_ws(p);
+            while (*p != ']') {
+                Value x;
+                if (!parse_scalar(p, x))
+                    return 0;
+                if (x.kind == 's' && v.count < 8)
+                    v.strs[v.count] = x.str;
+                if (v.count < 32)
+                    v.nums[v.count] = x.num;
+                v.count++;
+                skip_ws(p);
+                if (*p == ',')
+                    p++;
+                else if (*p != ']')
+                    return 0;
+                skip_ws(p);
+            }
+            p++;
+        } else if (!parse_scalar(p, v))
+            return 0;
+        m.n++;
+        skip_ws(p);
+        if (*p == ',') {
+            p++;
+            continue;
+        }
+        return *p == '}';
+    }
+}
+
+/* The bot's next message: 1, or 0 if it has gone (or sent something that
+   is not one). */
+static int receive(Message &m)
+{
+    static char line[1 << 16];
+    for (;;) {
+        int n;
+        if (state != BOT_RUNNING)
+            return 0;
+        n = host_bot_read_line(line, (int)sizeof line, -1);
+        if (n < 0) {
+            plat_log("bot: its program has gone (reading)\n");
+            state = BOT_GONE;
+            return 0;
+        }
+        if (n == 0)
+            continue;               /* (an empty line) */
+        if (parse(line, m))
+            return 1;
+        send(std::string("{\"type\":\"error\",\"error\":\"not a JSON object of the kind the game reads\",\"line\":") +
+             std::to_string(n) + "}");
+    }
+}
+
+/* ---- starting ---- */
+
+static void stop(void)
+{
+    if (state == BOT_RUNNING)
+        send("{\"type\":\"end\"}");
+    host_bot_close();
+    state = BOT_GONE;
+}
+
+/* 1 if the bot plays civ (started now if CIV2_BOT asks for one). */
+static int running_for(int civ)
+{
+    const char *command = bot_command;
+    int in_game = game_session_active && !game.multiplayer && human_civ[0] >= 1 && human_civ[0] <= 7;
+    if (state == BOT_OFF) {
+        /* (in a game; or in a new game's set-up, --new: its questions) */
+        if (!command || !*command || !(in_game || start_setup()))
+            return 0;
+        if (!host_bot_open(command)) {
+            plat_log("bot: '%s' did not start\n", command);
+            state = BOT_GONE;
+            return 0;
+        }
+        plat_log("bot: '%s' started\n", command);
+        state = BOT_RUNNING;
+        atexit(stop);
+    }
+    if (state == BOT_RUNNING && bot_civ < 0 && in_game) {
+        bot_civ = human_civ[0];
+        plat_log("bot: it plays civilization %d\n", bot_civ);
+    }
+    return state == BOT_RUNNING && (civ < 0 || civ == bot_civ);
+}
+
+EXTERN_C int bot_wanted(void)
+{
+    return bot_command && *bot_command;
+}
+
+/* ---- the state ---- */
+
+static const char *const gov_names[7] = {"Anarchy", "Despotism", "Monarchy", "Communism",
+                                         "Fundamentalism", "Republic", "Democracy"};
+
+static void send_hello(void)
+{
+    std::string o = "{\"type\":\"hello\",\"version\":2";
+    int i;
+    put(o, ",\"civ\":%d,\"map\":{\"width\":%d,\"height\":%d,\"flat\":%s}", bot_civ, map.width, map.height,
+        map.flat ? "true" : "false");
+    put(o, ",\"move_fragments\":%d", cosmic.road_move_mult);
+    o += ",\"directions\":[";
+    for (i = 0; i < 8; i++)
+        put(o, "%s[%d,%d]", i ? "," : "", dir_dx_table_block.dir_dx_table[i], dir_dy_table_block.dir_dy_table[i]);
+    o += "],\"city_squares\":[";
+    for (i = 0; i < 21; i++)
+        put(o, "%s[%d,%d]", i ? "," : "", dir_dy_table_block.city_tile_dx_table[i],
+            dir_dy_table_block.city_tile_dy_table[i]);
+    o += "],\"unit_types\":[";
+    for (i = 0; i < UNIT_TYPE_COUNT; i++) {
+        const UnitType &t = unit_types[i];
+        put(o, "%s{\"id\":%d,\"name\":", i ? "," : "", i);
+        put_name(o, t.name);
+        put(o, ",\"attack\":%d,\"defense\":%d,\"move\":%d,\"hp\":%d,\"firepower\":%d,\"cost\":%d,"
+               "\"hold\":%d,\"domain\":%d,\"role\":%d,\"requires\":%d,\"obsolete_by\":%d,\"flags\":%u}",
+            t.attack, t.defense, t.move, t.hit_points, t.firepower, t.cost * cosmic.shield_box_rows,
+            t.hold, t.domain, t.role, t.prerequisite, t.obsolete_by, (unsigned)t.flags);
+    }
+    o += "],\"improvements\":[";
+    for (i = 1; i < IMP_COUNT; i++) {
+        put(o, "%s{\"id\":%d,\"name\":", i > 1 ? "," : "", i);
+        put_name(o, improvements[i].name);
+        put(o, ",\"cost\":%d,\"upkeep\":%d,\"requires\":%d,\"wonder\":%s}",
+            improvements[i].cost * cosmic.shield_box_rows, improvements[i].upkeep, improvements[i].preq,
+            i >= IMP_FIRST_WONDER ? "true" : "false");
+    }
+    o += "],\"advances\":[";
+    for (i = 0; i < ADV_COUNT; i++) {
+        put(o, "%s{\"id\":%d,\"name\":", i ? "," : "", i);
+        put_name(o, advances[i].name);
+        put(o, ",\"requires\":[%d,%d],\"category\":%d,\"epoch\":%d}", advances[i].preq[0], advances[i].preq[1],
+            advances[i].category, advances[i].epoch);
+    }
+    o += "],\"terrain\":[";
+    for (i = 0; i < 11; i++) {
+        const Terrain &t = terrain_types[i];
+        put(o, "%s{\"id\":%d,\"name\":", i ? "," : "", i);
+        put_name(o, t.name);
+        put(o, ",\"move_cost\":%d,\"defense\":%d,\"food\":%d,\"shields\":%d,\"trade\":%d}", t.move_cost,
+            t.defense, t.food, t.shields, t.trade);
+    }
+    o += "],\"governments\":[";
+    for (i = 0; i < 7; i++)
+        put(o, "%s\"%s\"", i ? "," : "", gov_names[i]);
+    o += "]}";
+    send(o);
+}
+
+static int unit_ok(int u)
+{
+    return u >= 0 && u < game.num_units && units[u].id != 0 && units[u].owner == bot_civ;
+}
+
+static int city_ok(int c)
+{
+    return c >= 0 && c < game.num_cities && cities[c].id != 0 && cities[c].owner == bot_civ;
+}
+
+static void put_unit(std::string &o, int u)
+{
+    const Unit &x = units[u];
+    put(o, "{\"index\":%d,\"id\":%d,\"type\":%d,\"x\":%d,\"y\":%d,\"moves_left\":%d,\"hp\":%d,"
+           "\"veteran\":%s,\"orders\":%d,\"home_city\":%d",
+        u, x.id, x.type, x.x, x.y, unit_moves_left(u), unit_max_hp(u) - x.damage,
+        (x.flags & UNITF_VETERAN) ? "true" : "false", x.orders, x.home_city);
+    if (x.orders == ORDER_GOTO)
+        put(o, ",\"goto\":[%d,%d]", x.goto_x, x.goto_y);
+    if (x.flags & UNITF_AUTOMATED)
+        o += ",\"automated\":true";
+    o += "}";
+}
+
+static void put_city(std::string &o, int c)
+{
+    const City &x = cities[c];
+    int i, first = 1;
+    put(o, "{\"index\":%d,\"id\":%d,\"name\":", c, x.id);
+    put_text(o, x.name);
+    put(o, ",\"x\":%d,\"y\":%d,\"size\":%d,\"food_box\":%d,\"shield_box\":%d", x.x, x.y, x.size, x.food_box,
+        x.shield_box);
+    if (x.building >= 0)
+        put(o, ",\"building\":{\"unit_type\":%d}", x.building);
+    else
+        put(o, ",\"building\":{\"improvement\":%d}", -x.building);
+    put(o, ",\"food\":%d,\"shields\":%d,\"trade\":%d,\"science\":%d,\"tax\":%d,\"happy\":%d,\"unhappy\":%d",
+        x.total_food, x.total_shields, x.trade, x.science, x.tax, x.happy, x.unhappy);
+    put(o, ",\"disorder\":%s,\"celebrating\":%s,\"worked\":%u,\"specialists\":%u",
+        (x.flags & CITYF_DISORDER) ? "true" : "false", (x.flags & CITYF_CELEBRATING) ? "true" : "false",
+        (unsigned)(x.worked_tiles & 0xfffff), (unsigned)(x.worked_tiles >> 26));
+    o += ",\"improvements\":[";
+    for (i = 1; i < IMP_FIRST_WONDER; i++)
+        if (city_has_improvement(c, i)) {
+            put(o, "%s%d", first ? "" : ",", i);
+            first = 0;
+        }
+    o += "]}";
+}
+
+static void put_civ(std::string &o)
+{
+    const Civ &x = civs[bot_civ];
+    int i, first = 1;
+    put(o, "{\"gold\":%d,\"tax\":%d,\"science\":%d,\"luxury\":%d,\"max_rate\":%d,\"government\":%d,"
+           "\"researching\":%d,\"research_progress\":%d,\"research_cost\":%d,\"advances\":[",
+        x.gold, x.tax_rate, x.science_rate, 10 - x.tax_rate - x.science_rate, civ_max_tax_rate(bot_civ),
+        x.government, x.researching, x.research_progress, civ_research_cost(bot_civ));
+    for (i = 0; i < ADV_COUNT; i++)
+        if (civ_has_advance(bot_civ, i)) {
+            put(o, "%s%d", first ? "" : ",", i);
+            first = 0;
+        }
+    put(o, "],\"spaceship\":{\"exists\":%s,\"launched\":%s,\"arrival_year\":%d,\"parts\":[%d,%d,%d,%d,%d,%d]}}",
+        (x.spaceship_flags & SHIP_EXISTS) ? "true" : "false", (x.spaceship_flags & SHIP_LAUNCHED) ? "true" : "false",
+        x.spaceship_arrival_year, x.spaceship_parts[0], x.spaceship_parts[1], x.spaceship_parts[2],
+        x.spaceship_parts[3], x.spaceship_parts[4], x.spaceship_parts[5]);
+}
+
+static void send_turn(const char *type)
+{
+    std::string o;
+    int i, c, first;
+    put(o, "{\"type\":\"%s\",\"turn\":%d,\"year\":%d,\"civ\":", type, game.turn, game.year);
+    put_civ(o);
+    o += ",\"others\":[";
+    first = 1;
+    for (c = 1; c < 8; c++) {
+        u32 t = civs[bot_civ].treaties[c];
+        if (c == bot_civ || !(game.civs_alive & 1 << c) || !(t & TREATY_CONTACT))
+            continue;
+        put(o, "%s{\"civ\":%d,\"name\":", first ? "" : ",", c);
+        put_text(o, civ_name_plural(c));
+        put(o, ",\"war\":%s,\"ceasefire\":%s,\"peace\":%s,\"alliance\":%s,\"embassy\":%s}",
+            (t & TREATY_WAR) ? "true" : "false", (t & TREATY_CEASEFIRE) ? "true" : "false",
+            (t & TREATY_PEACE) ? "true" : "false", (t & TREATY_ALLIANCE) ? "true" : "false",
+            (t & TREATY_EMBASSY) ? "true" : "false");
+        first = 0;
+    }
+    o += "],\"units\":[";
+    first = 1;
+    for (i = 0; i < game.num_units; i++)
+        if (unit_ok(i)) {
+            if (!first)
+                o += ",";
+            put_unit(o, i);
+            first = 0;
+        }
+    o += "],\"cities\":[";
+    first = 1;
+    for (i = 0; i < game.num_cities; i++)
+        if (city_ok(i)) {
+            if (!first)
+                o += ",";
+            put_city(o, i);
+            first = 0;
+        }
+    /* others' units where the player sees them (as the map draws them) */
+    o += "],\"seen_units\":[";
+    first = 1;
+    for (i = 0; i < game.num_units; i++) {
+        const Unit &u = units[i];
+        if (!u.id || u.owner == bot_civ || !map_in_bounds(u.x, u.y) || !tile_visible_to(u.x, u.y, bot_civ) ||
+            !(u.visibility & 1 << bot_civ))
+            continue;
+        put(o, "%s{\"owner\":%d,\"type\":%d,\"x\":%d,\"y\":%d}", first ? "" : ",", u.owner, u.type, u.x, u.y);
+        first = 0;
+    }
+    o += "],\"seen_cities\":[";
+    first = 1;
+    for (i = 0; i < game.num_cities; i++) {
+        const City &x = cities[i];
+        if (!x.id || x.owner == bot_civ || !map_in_bounds(x.x, x.y) || !tile_visible_to(x.x, x.y, bot_civ))
+            continue;
+        put(o, "%s{\"owner\":%d,\"name\":", first ? "" : ",", x.owner);
+        put_text(o, x.name);
+        put(o, ",\"x\":%d,\"y\":%d,\"size\":%d}", x.x, x.y, x.revealed_size[bot_civ]);
+        first = 0;
+    }
+    /* each square the player has seen: x, y, terrain (0-10), its special
+       (0 none, 1, 2), river (0/1), its improvements as the player saw them
+       last (the Tile bits: 4 irrigation, 8 mine, 0x10 road, 0x20 railroad,
+       0x40 fortress, 0x42 airbase, 0x80 pollution; 2 a city, 1 units) */
+    o += "],\"squares\":[";
+    first = 1;
+    for (int y = 0; y < map.height; y++)
+        for (int x = y & 1; x < map.width; x += 2) {   /* (x + y even: the squares) */
+            Tile *t;
+            if (!map_in_bounds(x, y) || !tile_visible_to(x, y, bot_civ))
+                continue;
+            t = tile_at(x, y);
+            put(o, "%s[%d,%d,%d,%d,%d,%d]", first ? "" : ",", x, y, t->terrain & 0xf, tile_resource(x, y),
+                (t->terrain & 0x80) ? 1 : 0, *known_at(x, y, bot_civ));
+            first = 0;
+        }
+    o += "]}";
+    send(o);
+}
+
+/* ---- the game's questions and messages ---- */
+
+static const char *button_name(u32 kind)
+{
+    return kind == DLG_BUTTON_OK ? "ok" : kind == DLG_BUTTON_CANCEL ? "cancel" : kind == DLG_BUTTON_HELP ? "help" : "?";
+}
+
+/* ---- the questions' sections and kinds (docs/BOTS.md, "Typed questions") ---- */
+
+/* The text section each dialog was last loaded from (Dialog::load_text_section):
+   a question's "section", the same in every language. */
+static struct {
+    const Dialog *d;
+    char file[16], section[40];
+} noted[16];
+static int noted_next;
+static const struct Ask *ask_now;            /* (the question being written) */
+
+EXTERN_C void bot_note_dialog(const struct Dialog *d, const char *file, const char *section)
+{
+    int i;
+    for (i = 0; i < 16 && noted[i].d != d; i++)
+        ;
+    if (i == 16) {
+        i = noted_next;
+        noted_next = (noted_next + 1) % 16;
+    }
+    noted[i].d = d;
+    snprintf(noted[i].file, sizeof noted[i].file, "%s", file ? file : "");
+    snprintf(noted[i].section, sizeof noted[i].section, "%s", section ? section : "");
+    for (char *p = noted[i].file; *p; p++)      /* ("GAME", not "Game.txt") */
+        if (*p == '.') {
+            *p = 0;
+            break;
+        } else if (*p >= 'a' && *p <= 'z')
+            *p = (char)(*p - 32);
+}
+
+static const char *section_of(const Dialog *d, const char **file)
+{
+    for (int i = 0; i < 16; i++)
+        if (noted[i].d == d && noted[i].section[0]) {
+            *file = noted[i].file;
+            return noted[i].section;
+        }
+    return 0;
+}
+
+/* The questions a bot decides on, by section ("*": any ending): their
+   "ask", what the dialog's option ids are ("advance", "government": the id
+   is one), and each option's "role", by its place. */
+static const struct Ask {
+    const char *section, *ask, *ids, *roles, *extra;
+} asks[] = {
+    {"SIZEOFMAP", "world_size", "", "", ""},
+    {"CUSTOMSIZE", "world_custom_size", "", "", ""},
+    {"DIFFICULTY", "difficulty", "", "", ""},
+    {"ENEMIES", "rivals", "", "", ""},
+    {"BARBARITY", "barbarians", "", "", ""},
+    {"RULES", "rules", "", "", ""},
+    {"GENDER", "gender", "", "", ""},
+    {"TRIBE", "tribe", "", "", ""},
+    {"NAME", "leader_name", "", "", ""},
+    {"USESEED", "shuffle_map", "", "yes,no", ""},
+    {"USESTARTLOC", "shuffle_starts", "", "yes,no", ""},
+    {"NAMECITY", "city_name", "", "", ""},
+    {"RESEARCH", "research", "advance", "", ""},
+    {"RESEARCHGOAL", "research_goal", "advance", "", ""},
+    {"PICKGOVT", "government", "government", "", ""},
+    {"REVOLUTION", "revolution", "", "yes,no", ""},
+    {"KEEPPLAYING", "keep_playing", "", "stop,continue", ""},
+    {"LAUNCH", "launch", "", "cancel,launch", "chance"},
+    {"COMPONENT", "spaceship_component", "", "propulsion,fuel", ""},
+    {"MODULE", "spaceship_module", "", "habitation,life_support,solar", ""},
+    {"EMISSARY", "audience", "", "grant,dismiss", "diplomacy"},
+    {"PROPOSECEASE", "ceasefire", "", "accept,refuse", "diplomacy"},
+    {"PROPOSEPEACE", "peace", "", "accept,refuse", "diplomacy"},
+    {"PROPOSEALLIANCE", "alliance", "", "accept,refuse", "diplomacy"},
+    {"GIVECASH", "ceasefire_for_gold", "", "refuse,accept", "diplomacy,gold"},
+    {"GIVECIV", "ceasefire_for_advance", "", "refuse,accept", "diplomacy,advance"},
+    {"GROVEL", "surrender", "", "refuse,accept", "diplomacy,gold"},
+    {"CASHFORPEACE", "peace_for_gold", "", "refuse,accept", "diplomacy,gold"},
+    {"TRIBUTE*", "tribute", "", "refuse,pay", "diplomacy,gold"},
+    {"TAKECIV*", "demand_advance", "", "refuse,give", "diplomacy,advance"},
+    {"SELLTECH*", "sell_advance", "", "refuse,pay", "diplomacy,gold,advance"},
+    {"PERHAPSTHROWIN*", "sweetener", "", "refuse,pay", "diplomacy,gold"},
+    {"EXCHANGE0", "exchange_advances", "", "refuse,accept", "diplomacy,advance"},
+    {"EXCHANGE1", "exchange_advances", "", "refuse,accept", "diplomacy,advance"},
+    {"DIPLOMACYMENU", "diplomacy_menu", "", "", "diplomacy"},
+    {"ANNOY", "declare_war", "", "cancel,declare", "target"},
+    {"ANNOYPEACE", "break_peace", "", "cancel,break", "target"},
+    {"ANNOYCEASE", "break_ceasefire", "", "cancel,break", "target"},
+    {"ANNOYVASSAL", "attack_recent_ally", "", "cancel,break", "target"},
+};
+
+static const Ask *ask_for(const char *section)
+{
+    if (!section)
+        return 0;
+    for (const Ask &a : asks) {
+        size_t n = strlen(a.section);
+        if (a.section[n - 1] == '*' ? !strncmp(section, a.section, n - 1) : !strcmp(section, a.section))
+            return &a;
+    }
+    return 0;
+}
+
+/* The role of option number i (from 0) in roles ("accept,refuse"): its
+   text into out, or 0. */
+static const char *role_at(const char *roles, int i, char *out, int size)
+{
+    const char *p = roles;
+    while (i-- > 0 && p && *p) {
+        p = strchr(p, ',');
+        if (p)
+            p++;
+    }
+    if (!p || !*p)
+        return 0;
+    int n = (int)strcspn(p, ",");
+    snprintf(out, (size_t)size, "%.*s", n < size - 1 ? n : size - 1, p);
+    return out;
+}
+
+/* The advance named name (the text's %STRING argument), or -1. */
+static int advance_named(const char *name)
+{
+    char b[260];
+    for (int i = 0; i < ADV_COUNT; i++) {
+        b[0] = 0;
+        str_append_string_id(b, advances[i].name);
+        if (b[0] && !__strcmpi(b, name))
+            return i;
+    }
+    return -1;
+}
+
+/* The civilization named name (plural or adjective), or -1. */
+static int civ_named(const char *name)
+{
+    for (int c = 1; c < 8; c++)
+        if (!__strcmpi(civ_name_plural(c), name) || !__strcmpi((const char *)(iptr)civ_get_adjective(c), name))
+            return c;
+    return -1;
+}
+
+/* The typed part of a question: "ask" and what goes with it. */
+static void put_ask(std::string &o, const Ask *a)
+{
+    put(o, ",\"ask\":\"%s\"", a->ask);
+    if (strstr(a->extra, "diplomacy") && diplo_meeting.ai_meeting_active) {
+        int other = diplo_eval.attitude_target == bot_civ ? diplo_eval.attitude_civ : diplo_eval.attitude_target;
+        if (other >= 1 && other < 8)
+            put(o, ",\"civ\":%d", other);
+    }
+    if (strstr(a->extra, "gold"))
+        put(o, ",\"gold\":%d", (int)text_args.numbers[0]);
+    if (strstr(a->extra, "chance"))
+        put(o, ",\"chance\":%d", (int)text_args.numbers[0]);
+    if (strstr(a->extra, "advance")) {
+        int x = advance_named((const char *)text_args.strings[1]);
+        int y = advance_named((const char *)text_args.strings[3]);
+        if (x >= 0)
+            put(o, ",\"advance\":%d", x);         /* (what they offer, or demand) */
+        if (y >= 0 && !strcmp(a->ask, "exchange_advances"))
+            put(o, ",\"for_advance\":%d", y);     /* (what they want for it) */
+    }
+    if (strstr(a->extra, "target")) {
+        int c = civ_named((const char *)text_args.strings[1]);
+        if (c >= 0)
+            put(o, ",\"civ\":%d", c);
+    }
+}
+
+/* A modal dialog of the game, while a bot plays: 1 if the bot has answered
+   it (result_id, result_extra, the checkboxes' and the text fields' as the
+   dialog's own loop leaves them), 0 to show it. */
+EXTERN_C int bot_dialog(struct Dialog *d, char *out_text)
+{
+    std::string o;
+    DialogOption *opt;
+    DialogLine *line;
+    DialogEditField *edit;
+    int i, has_cancel = 0, question;
+    Message m;
+    if (!running_for(-1))
+        return 0;
+    if (!hello_sent && bot_civ >= 0) {
+        send_hello();
+        hello_sent = 1;
+    }
+    for (i = 0; i < (int)d->std_button_count && i < 9; i++)
+        if (d->buttons[i].kind == DLG_BUTTON_CANCEL)
+            has_cancel = 1;
+    question = d->option_count > 0 || d->edit_count > 0 || d->extra_button_count > 0 || has_cancel;
+    o = question ? "{\"type\":\"question\"" : "{\"type\":\"message\"";
+    {
+        const char *file = 0, *section = section_of(d, &file);
+        const Ask *a = ask_for(section);
+        if (section)
+            put(o, ",\"file\":\"%s\",\"section\":\"%s\"", file, section);
+        if (question && a)
+            put_ask(o, a);
+        ask_now = question ? a : 0;
+        /* (a spaceship's arrival: the bot's own, a victory) */
+        if (!question && section && !strcmp(section, "CENTAURI") && turn_flags.spaceship_winner_civ == bot_civ)
+            o += ",\"victory\":true";
+    }
+    o += ",\"title\":";
+    put_text(o, (const char *)d->title_text);
+    o += ",\"text\":[";
+    for (line = d->line_list, i = 0; line; line = line->next, i++) {
+        if (i)
+            o += ",";
+        put_text(o, line->text);
+    }
+    o += "]";
+    if (question) {
+        const char *kind = (d->style_flags & 0x1000) ? "choose" : (d->style_flags & 4) ? "check" : "";
+        if (d->option_count > 0) {
+            put(o, ",\"kind\":\"%s\",\"options\":[", *kind ? kind : "choose");
+            for (opt = d->option_list, i = 0; opt; opt = opt->next, i++) {
+                char role[24];
+                put(o, "%s{\"id\":%d,", i ? "," : "", opt->id);
+                if (ask_now && *ask_now->ids)
+                    put(o, "\"%s\":%d,", ask_now->ids, opt->id);
+                if (ask_now && role_at(ask_now->roles, i, role, sizeof role))
+                    put(o, "\"role\":\"%s\",", role);
+                o += "\"text\":";
+                put_text(o, opt->text);
+                put(o, ",\"disabled\":%s,\"checked\":%s}", (opt->flags & 1) ? "true" : "false",
+                    (opt->flags & 4) ? "true" : "false");
+            }
+            o += "]";
+            if (d->selected_option)
+                put(o, ",\"default\":%d", d->selected_option->id);
+        }
+        if (d->edit_count > 0) {
+            o += ",\"fields\":[";
+            for (edit = d->edit_field_list, i = 0; edit; edit = edit->next, i++) {
+                if (i)
+                    o += ",";
+                o += "{\"label\":";
+                put_text(o, edit->label);
+                o += ",\"text\":";
+                put_text(o, edit->buffer);
+                o += "}";
+            }
+            o += "]";
+        }
+        o += ",\"buttons\":[";
+        for (i = 0; i < (int)d->std_button_count && i < 9; i++)
+            put(o, "%s\"%s\"", i ? "," : "", button_name(d->buttons[i].kind));
+        for (i = 0; i < (int)d->extra_button_count && i < 6; i++) {
+            if (i || d->std_button_count)
+                o += ",";
+            put_text(o, d->extra_button_labels[i]);
+        }
+        o += "]";
+    }
+    o += "}";
+    d->result_extra = 0;
+    if (!question) {
+        d->result_id = 0;
+        if (in_action) {
+            if (!action_messages.empty())
+                action_messages += ",";
+            action_messages += o.substr(0, o.size() - 1) + "}";
+        } else
+            send(o);
+        return 1;
+    }
+    /* a name for the city being founded (found_city's "name") */
+    if (choice_for_next >= 0 && d->option_count > 0) {
+        for (opt = d->option_list; opt; opt = opt->next)
+            if (opt->id == choice_for_next && !(opt->flags & 1)) {
+                choice_for_next = -1;
+                d->result_id = (u32)opt->id;
+                return 1;
+            }
+    }
+    if (name_for_city && d->edit_count == 1 && out_text) {
+        snprintf(out_text, 256, "%s", name_for_city);
+        name_for_city = 0;
+        d->result_id = 0;
+        return 1;
+    }
+    plat_log("bot: question (%d options, %d fields, style %x)\n", (int)d->option_count, (int)d->edit_count,
+             (unsigned)d->style_flags);
+    send(o);
+    if (!receive(m)) {
+        /* (gone: the dialog's default, Cancel if it has one) */
+        d->result_id = has_cancel ? 0xffffffffu : d->selected_option ? (u32)d->selected_option->id : 0;
+        return 1;
+    }
+    /* the fields' texts: "text" (one), "texts" (each); else as they are */
+    edit = d->edit_field_list;
+    if (d->edit_count == 1 && out_text)
+        snprintf(out_text, 256, "%s", m.str("text") ? m.str("text") : edit && edit->buffer ? edit->buffer : "");
+    else if (d->edit_count > 1) {
+        const Value *t = m.get("texts");
+        for (i = 0; i < (int)d->edit_count && i < 24; i++, edit = edit ? edit->next : 0)
+            snprintf((char *)text_args.strings[i], sizeof text_args.strings[i], "%s",
+                     t && t->kind == 'a' && i < t->count && i < 8 ? t->strs[i].c_str()
+                     : edit && edit->buffer ? edit->buffer : "");
+    }
+    /* checkboxes: "checked": the ids checked (else as they are) */
+    if (m.has("checked") && (d->style_flags & 4)) {
+        const Value *c = m.get("checked");
+        for (opt = d->option_list; opt; opt = opt->next) {
+            opt->flags &= ~4u;
+            for (i = 0; c->kind == 'a' && i < c->count && i < 32; i++)
+                if ((int)c->nums[i] == opt->id)
+                    opt->flags |= 4;
+        }
+    }
+    /* "answer": an option's id, "ok", "cancel" or "default"; "button": an
+       added button by its number (1, ...) */
+    d->result_id = d->selected_option ? (u32)d->selected_option->id : 0;
+    if (!(d->style_flags & 0x1000) && !(d->option_count > 0 && !(d->style_flags & 4)))
+        d->result_id = 0;
+    {
+        const Value *a = m.get("answer");
+        if (a && a->kind == 'n')
+            d->result_id = (u32)(int)a->num;
+        else if (a && a->kind == 's' && a->str == "cancel")
+            d->result_id = 0xffffffffu;
+        else if (a && a->kind == 's' && a->str == "ok")
+            d->result_id = 0;
+        if (m.num("button", 0) > 0 && m.num("button", 0) <= (int)d->extra_button_count)
+            d->result_extra = (u32)m.num("button", 0);
+    }
+    return 1;
+}
+
+/* The game's tax rate window, for the bot's civilization: the rates over
+   the government's most lowered to it (luxury first raising science, then
+   taxes) and the bot told. */
+EXTERN_C int bot_tax_rates(int civ)
+{
+    int most, tax, sci, lux;
+    std::string o;
+    if (!running_for(civ))
+        return 0;
+    most = civ_max_tax_rate(civ);
+    tax = civs[civ].tax_rate;
+    sci = civs[civ].science_rate;
+    if (tax > most)
+        tax = most;
+    if (sci > most)
+        sci = most;
+    lux = 10 - tax - sci;
+    while (lux > most) {
+        if (sci < most)
+            sci++;
+        else if (tax < most)
+            tax++;
+        lux = 10 - tax - sci;
+    }
+    civs[civ].tax_rate = (u8)tax;
+    civs[civ].science_rate = (u8)sci;
+    for (int c = 0; c < game.num_cities; c++)
+        if (cities[c].id && cities[c].owner == civ)
+            city_recalc(c, 1);
+    put(o, "{\"type\":\"message\",\"title\":\"Tax rates\",\"text\":[\"The rates are now at most %d0%%: "
+           "tax %d0%%, luxury %d0%%, science %d0%%.\"]}", most, tax, lux, sci);
+    send(o);
+    return 1;
+}
+
+/* The game's victory screen (its text): for a bot, a message with
+   "victory": true instead of the screen's click. 1 if sent. */
+EXTERN_C int bot_victory(const char *text)
+{
+    std::string o;
+    if (!running_for(-1))
+        return 0;
+    plat_log("bot: victory\n");
+    o = "{\"type\":\"message\",\"victory\":true,\"title\":\"Victory\",\"text\":[";
+    put_text(o, text);
+    o += "]}";
+    if (in_action) {
+        if (!action_messages.empty())
+            action_messages += ",";
+        action_messages += o;
+    } else
+        send(o);
+    return 1;
+}
+
+/* The game over (game_handle_game_over's reason: 1 lost, 2 the spaceship,
+   3 conquest, 4 defeated, 5 retired or the scenario's end): its score sent
+   to the bot. 1 if sent (the score's windows then not shown). */
+EXTERN_C int bot_game_over(int civ, int reason)
+{
+    static const char *const kinds[6] = {"", "spaceship", "lost", "conquest", "defeat", "retired"};  /* (2: a rival's spaceship arrived) */
+    std::string o;
+    if (!running_for(civ))
+        return 0;
+    plat_log("bot: game over (%d)\n", reason);
+    put(o, "{\"type\":\"game_over\",\"reason\":\"%s\",\"won\":%s,\"score\":%d,\"turn\":%d,\"year\":%d}",
+        reason >= 0 && reason < 6 ? kinds[reason] : "", (game.game_flags & GAME_WON) ? "true" : "false",
+        civ_calc_score(civ), (int)game.turn, (int)game.year);
+    send(o);
+    return 1;
+}
+
+EXTERN_C int bot_playing(void)
+{
+    return running_for(-1);
+}
+
+EXTERN_C int bot_city_notice(int city)
+{
+    return city >= 0 && city < game.num_cities && running_for(cities[city].owner);
+}
+
+/* ---- the actions ---- */
+
+static std::string error;
+
+static int fail(const char *why)
+{
+    error = why;
+    return 0;
+}
+
+static int direction_to(int u, int x, int y)
+{
+    for (int d = 0; d < 8; d++)
+        if (map_wrap_x(units[u].x + dir_dx_table_block.dir_dx_table[d]) == x &&
+            units[u].y + dir_dy_table_block.dir_dy_table[d] == y)
+            return d;
+    return -1;
+}
+
+/* A unit's standing orders, as the human's turn carries them out when it
+   comes to the unit (game_run_active_unit). */
+static void carry_out_orders(int u)
+{
+    int id = units[u].id, spin;
+    for (spin = 0; spin < 64 && unit_ok(u) && units[u].id == id && unit_is_selectable(u); spin++) {
+        game.active_unit = (i16)u;
+        if (units[u].flags & UNITF_AUTOMATED) {
+            unit_continue_active_orders();
+            if (spin > 20)
+                unit_exhaust_moves(u);
+        } else {
+            int x = units[u].x, y = units[u].y, left = unit_moves_left(u);
+            if (units[u].orders == ORDER_NONE || units[u].orders == ORDER_SLEEP || units[u].orders == ORDER_FORTIFIED)
+                break;
+            if (!unit_execute_orders(u))
+                break;
+            if (unit_ok(u) && units[u].id == id && units[u].x == x && units[u].y == y &&
+                unit_moves_left(u) == left)
+                break;          /* (nothing done: it waits for the player) */
+        }
+    }
+    game.active_unit = -1;
+}
+
+static int unit_order(int u, const char *what)
+{
+    static const struct { const char *name; int order; } works[] = {
+        {"road", ORDER_BUILD_ROAD}, {"irrigation", ORDER_IRRIGATE}, {"mine", ORDER_MINE},
+        {"transform", ORDER_TRANSFORM}, {"airbase", ORDER_BUILD_AIRBASE}, {"fortress", ORDER_BUILD_FORTRESS},
+        {"pollution", ORDER_CLEAN_POLLUTION},
+    };
+    game.active_unit = (i16)u;
+    if (!strcmp(what, "fortify"))
+        unit_cmd_fortify();
+    else if (!strcmp(what, "sentry"))
+        unit_cmd_sleep();
+    else if (!strcmp(what, "disband"))
+        unit_cmd_disband();
+    else if (!strcmp(what, "unload"))
+        unit_cmd_unload();
+    else if (!strcmp(what, "home_city"))
+        unit_cmd_home_city();
+    else if (!strcmp(what, "pillage"))
+        unit_cmd_pillage();
+    else if (!strcmp(what, "automate"))
+        unit_cmd_automate();
+    else if (!strcmp(what, "found_city"))
+        unit_cmd_build_city();
+    else if (!strcmp(what, "airlift"))
+        unit_cmd_airlift();
+    else {
+        for (unsigned i = 0; i < sizeof works / sizeof *works; i++)
+            if (!strcmp(what, works[i].name)) {
+                unit_cmd_terraform(works[i].order);
+                return 1;
+            }
+        return fail("unknown work");
+    }
+    return 1;
+}
+
+static int do_goto(int u, int x, int y)
+{
+    int id = units[u].id, i;
+    if (!map_in_bounds(x, y))
+        return fail("not on the map");
+    units[u].goto_x = (i16)x;
+    units[u].goto_y = (i16)y;
+    units[u].orders = ORDER_GOTO;
+    if (bugfix_state(9))
+        units[u].aux_timer = 0;         /* B9 (as the map's click) */
+    for (i = 0; i < 64 && unit_ok(u) && units[u].id == id && units[u].orders == ORDER_GOTO &&
+                unit_moves_left(u) > 0; i++) {
+        int x0 = units[u].x, y0 = units[u].y, left = unit_moves_left(u);
+        game.active_unit = (i16)u;
+        unit_goto_step(u);
+        if (unit_ok(u) && units[u].id == id && units[u].x == x0 && units[u].y == y0 && unit_moves_left(u) == left)
+            break;
+    }
+    return 1;
+}
+
+/* The shields of a city's production when it changes, and the change (as
+   the city window's Change). */
+static int set_production(int c, int item)
+{
+    int civ = cities[c].owner, shields;
+    if (item >= 0) {
+        if (item >= UNIT_TYPE_COUNT || !civ_can_build_unit(civ, c, item))
+            return fail("the city cannot build that unit");
+    } else if (-item < IMP_FIRST_WONDER) {
+        if (-item < 1 || !city_can_build_improvement(civ, c, -item))
+            return fail("the city cannot build that improvement");
+    } else if (-item >= IMP_COUNT || !civ_can_build_wonder(civ, -item - IMP_FIRST_WONDER))
+        return fail("the city cannot build that wonder");
+    cities[c].flags &= ~(CITYF_AUTOBUILD | CITYF_AUTO_UNITS_ONLY | CITYF_AUTO_IMPROVEMENTS_ONLY);
+    shields = (int)city_shields_after_change(c, item);
+    if (cities[c].building >= 0)
+        civs[civ].units_in_production[cities[c].building]--;
+    cities[c].building = (i8)item;
+    if (item >= 0)
+        civs[civ].units_in_production[item]++;
+    cities[c].shield_box = (i16)shields;
+    return 1;
+}
+
+/* Buy a city's production (as the city window's Buy). */
+static int buy(int c)
+{
+    int civ = cities[c].owner, b = cities[c].building, left, price, cost;
+    city_recalc(c, 0);
+    if (b == -0x26)
+        return fail("Capitalization cannot be bought");
+    if (b < 0) {
+        cost = improvements[-b].cost;
+        left = int_clamp(cosmic.shield_box_rows * cost - cities[c].shield_box, 0, 999);
+        price = -b > 0x22 ? left * 4 : left * 2;
+    } else {
+        cost = (char)unit_types[b].cost;
+        left = int_clamp(cosmic.shield_box_rows * cost - cities[c].shield_box, 0, 999);
+        price = left * left / 20 + left * 2;
+    }
+    if (cities[c].shield_box == 0)
+        price *= 2;
+    if (b >= 0 && (cities[c].flags & CITYF_DISORDER))
+        return fail("a city in disorder cannot buy units");
+    if (price > civs[civ].gold)
+        return fail("not enough gold");
+    civs[civ].gold -= price;
+    cities[c].shield_box = (i16)(cosmic.shield_box_rows * cost);
+    city_save_build_state(c);
+    city_recalc(c, 1);
+    return 1;
+}
+
+/* A square of a city worked or not (as a click on the city window's map):
+   its citizen becomes an entertainer, or an entertainer works it. */
+static int work_square(int c, int i, int work)
+{
+    if (i < 0 || i >= 20)
+        return fail("a city's squares are 0 to 19 (20: the city's own)");
+    city_recalc(c, 0);
+    if (!work == !city_tile_worked(c, i))
+        return 1;
+    if (work) {
+        if (city_calc.tile_flags[i])
+            return fail("that square cannot be worked");
+        if (city_calc.specialist_count == 0)
+            return fail("no specialist to work it");
+        city_set_tile_worked(c, i, 1);
+        city_adjust_specialists(c, -1);
+    } else {
+        city_set_tile_worked(c, i, 0);
+        city_adjust_specialists(c, 1);
+    }
+    city_recalc(c, 1);
+    return 1;
+}
+
+static int specialist(int c, int i, int type)
+{
+    city_recalc(c, 0);
+    if (i < 0 || i >= city_calc.specialist_count)
+        return fail("no such specialist");
+    if (type < 1 || type > 3)
+        return fail("a specialist is 1 (entertainer), 2 (taxman) or 3 (scientist)");
+    if (type != 1 && cities[c].size < 5)
+        return fail("a city below size 5 has only entertainers");
+    city_set_specialist_type(c, i, type);
+    city_recalc(c, 1);
+    return 1;
+}
+
+/* A paradrop (as the Orders menu's, then the click on the map). */
+static int paradrop(int u, int x, int y)
+{
+    int x0 = units[u].x, y0 = units[u].y;
+    if (!(unit_types[units[u].type].flags & UTYPE_PARADROP))
+        return fail("the unit cannot paradrop");
+    if (!map_in_bounds(x, y))
+        return fail("not on the map");
+    game.active_unit = (i16)u;
+    if (units[u].moves_used || (units[u].flags & UNITF_PARADROPPED) ||
+        !(tile_improvements(units[u].x, units[u].y) & TILE_CITY)) {
+        unit_cmd_paradrop();            /* (the rules said, as a message) */
+        return fail("not now: from a city, before it moves (see the messages)");
+    }
+    unit_paradrop(u, x, y);
+    if (unit_ok(u) && units[u].x == x0 && units[u].y == y0)
+        return fail("not dropped (see the messages)");
+    return 1;
+}
+
+/* Talks with another civilization (as the Foreign Minister's emissary):
+   the game's questions follow, as a human's talks. */
+static int talk(int civ2)
+{
+    if (civ2 < 1 || civ2 > 7 || civ2 == bot_civ || !(game.civs_alive & 1 << civ2))
+        return fail("no such civilization");
+    if (!(civs[bot_civ].treaties[civ2] & TREATY_CONTACT) && !game.reveal_map &&
+        game.wonder_city[WONDER_UNITED_NATIONS] == -1 && !civ_has_wonder(bot_civ, WONDER_MARCO_POLO))
+        return fail("no contact with that civilization");
+    if (scenario_events_loaded &&
+        !((ScenarioEvents *)((i8 *)&unit_types_block.scenario_events))->check_negotiation(bot_civ, civ2))
+        return fail("the scenario forbids talks with that civilization");
+    diplo_set_treaty_flags(bot_civ, civ2, 0x401);
+    diplo_ai_meet_player(bot_civ, civ2, -1, -1, 1);
+    return 1;
+}
+
+static int rates(int tax, int sci)
+{
+    int most = civ_max_tax_rate(bot_civ), lux = 10 - tax - sci;
+    if (tax < 0 || sci < 0 || lux < 0)
+        return fail("the rates are tenths that add up to 10 at most");
+    if (tax > most || sci > most || lux > most)
+        return fail("a rate is over the government's most (max_rate)");
+    civs[bot_civ].tax_rate = (u8)tax;
+    civs[bot_civ].science_rate = (u8)sci;
+    for (int c = 0; c < game.num_cities; c++)
+        if (city_ok(c))
+            city_recalc(c, 1);
+    return 1;
+}
+
+/* One action: its result sent; 0 when the turn ends. */
+static int act(const Message &m)
+{
+    const char *what = m.str("action");
+    std::string o;
+    int u = m.num("unit", -1), c = m.num("city", -1), ok, unit_id = 0, ends = 0;
+    error.clear();
+    action_messages.clear();
+    in_action = 1;
+    moving_units_mode = 1;
+    if (!what)
+        ok = fail("no \"action\"");
+    else if (!strcmp(what, "end_turn"))
+        ok = 1, ends = 1;
+    else if (!strcmp(what, "state")) {
+        in_action = 0;
+        send_turn("state");
+        return 1;
+    } else if (m.has("unit")) {
+        if (!unit_ok(u))
+            ok = fail("not a unit of the player's");
+        else {
+            unit_id = units[u].id;
+            if (!strcmp(what, "move")) {
+                const Value *to = m.get("to");
+                int d = to && to->kind == 'a' && to->count == 2 ? direction_to(u, (int)to->nums[0], (int)to->nums[1]) : -1;
+                if (d < 0)
+                    ok = fail("\"to\" is not a square next to the unit");
+                else if (unit_moves_left(u) <= 0)
+                    ok = fail("the unit has no moves left");
+                else {
+                    units[u].orders = ORDER_NONE;
+                    game.active_unit = (i16)u;
+                    unit_move_dir(u, (uptr)d, 3);
+                    ok = 1;
+                }
+            } else if (!strcmp(what, "goto")) {
+                const Value *to = m.get("to");
+                ok = to && to->kind == 'a' && to->count == 2 ? do_goto(u, (int)to->nums[0], (int)to->nums[1])
+                                                             : fail("\"to\": [x, y]");
+            } else if (!strcmp(what, "found_city")) {
+                name_for_city = m.str("name");
+                ok = unit_order(u, what);
+                name_for_city = 0;
+            } else if (!strcmp(what, "airlift")) {
+                /* (the game asks for the city: "to_city" answers it) */
+                choice_for_next = m.has("to_city") ? m.num("to_city", -1) : -1;
+                ok = unit_order(u, what);
+                choice_for_next = -1;
+            } else if (!strcmp(what, "paradrop")) {
+                const Value *to = m.get("to");
+                ok = to && to->kind == 'a' && to->count == 2 ? paradrop(u, (int)to->nums[0], (int)to->nums[1])
+                                                             : fail("\"to\": [x, y]");
+            } else if (!strcmp(what, "wake")) {
+                units[u].orders = ORDER_NONE;
+                units[u].flags &= ~UNITF_AUTOMATED;
+                ok = 1;
+            } else
+                ok = unit_order(u, what);
+        }
+    } else if (m.has("city")) {
+        if (!city_ok(c))
+            ok = fail("not a city of the player's");
+        else if (!strcmp(what, "build")) {
+            if (m.has("unit_type"))
+                ok = set_production(c, m.num("unit_type", -1));
+            else if (m.has("improvement"))
+                ok = set_production(c, -m.num("improvement", 0));
+            else
+                ok = fail("\"unit_type\" or \"improvement\"");
+        } else if (!strcmp(what, "buy"))
+            ok = buy(c);
+        else if (!strcmp(what, "work"))
+            ok = work_square(c, m.num("square", -1), m.num("work", 1));
+        else if (!strcmp(what, "specialist"))
+            ok = specialist(c, m.num("index", -1), m.num("kind", 1));
+        else if (!strcmp(what, "arrange")) {
+            cities[c].worked_tiles = 0;
+            city_recalc(c, 1);
+            ok = 1;
+        } else
+            ok = fail("unknown city action");
+    } else if (!strcmp(what, "rates"))
+        ok = rates(m.num("tax", -1), m.num("science", -1));
+    else if (!strcmp(what, "research")) {
+        int a = m.num("advance", -1);
+        if (a < 0 || a >= ADV_COUNT || !civ_can_research_advance(bot_civ, a))
+            ok = fail("that advance cannot be researched now");
+        else if (civs[bot_civ].researching >= 0 && civs[bot_civ].research_progress > 0 &&
+                 civs[bot_civ].researching != a)
+            ok = fail("research under way: the game asks for the next when it is done");
+        else {
+            civs[bot_civ].researching = (i16)a;
+            ok = 1;
+        }
+    } else if (!strcmp(what, "talk"))
+        ok = talk(m.num("civ", -1));
+    else if (!strcmp(what, "spaceship")) {
+        if (!civ_spaceship_exists(bot_civ))
+            ok = fail("no spaceship");
+        else {
+            spaceship_status_dialog(bot_civ, 1);    /* (a question: its Launch button, while it can) */
+            ok = 1;
+        }
+    } else if (!strcmp(what, "revolution")) {
+        menu_revolution();
+        ok = 1;
+    } else
+        ok = fail("unknown action");
+    in_action = 0;
+    moving_units_mode = 1;
+    game.active_unit = -1;
+    put(o, "{\"type\":\"result\",\"action\":");
+    put_text(o, what ? what : "");
+    put(o, ",\"ok\":%s", ok ? "true" : "false");
+    if (!ok) {
+        o += ",\"error\":";
+        put_text(o, error.c_str());
+    }
+    if (unit_id) {
+        o += ",\"unit\":";
+        if (u < game.num_units && units[u].id == unit_id && units[u].owner == bot_civ)
+            put_unit(o, u);
+        else
+            o += "null";            /* (gone: lost, disbanded, a city founded) */
+    }
+    if (m.has("city") && city_ok(c)) {
+        o += ",\"city\":";
+        put_city(o, c);
+    }
+    if (!what || strcmp(what, "end_turn")) {
+        o += ",\"civ\":";
+        put_civ(o);
+    }
+    o += ",\"messages\":[" + action_messages + "]}";
+    action_messages.clear();
+    plat_log("bot: %s %s\n", what ? what : "?", ok ? "done" : error.c_str());
+    send(o);
+    return !ends;
+}
+
+/* The player's turn, if a bot plays civ: 1 when it has (the human's
+   game_player_move_loop not called); 0 for the human's turn. */
+EXTERN_C int bot_play_turn(int civ)
+{
+    Message m;
+    if (!running_for(civ))
+        return 0;
+    if (!hello_sent) {
+        send_hello();
+        hello_sent = 1;
+    }
+    player_turn_active = 1;
+    moving_units_mode = 1;
+    game.active_unit = -1;
+    for (int u = 0; u < game.num_units && turn_loop.active; u++)
+        if (unit_ok(u))
+            carry_out_orders(u);
+    send_turn("turn");
+    while (turn_loop.active && receive(m) && act(m))
+        ;
+    player_turn_active = 0;
+    game.active_unit = -1;
+    if (state != BOT_RUNNING) {
+        plat_log("bot: the turn left to the human player\n");
+        return 0;
+    }
+    return 1;
+}

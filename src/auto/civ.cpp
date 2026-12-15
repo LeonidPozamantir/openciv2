@@ -2986,6 +2986,9 @@ void __cdecl civ_check_throne_room_upgrade(void)
   iptr city;
   
   civ = human_civ[0];
+  if (bot_playing()) {
+    return;  /* (port) a bot plays: no window to wait on (docs/BOTS.md) */
+  }
   if (((game.game_flags & GAME_SCENARIO) == 0) && (game.multiplayer != 1)) {
     has_palace = false;
     for (city = 0; city < game.num_cities; city++) {

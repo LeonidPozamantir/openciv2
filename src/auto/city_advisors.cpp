@@ -608,6 +608,9 @@ void __cdecl taxrate_dialog_show(int civ)
 {
   TaxRateDialog dialog2;
   
+  if (bot_tax_rates(civ)) {
+    return;  /* (port) a bot's civ (docs/BOTS.md) */
+  }
   if ((1 << ((byte)civ & 0x1f) & (uint)game.human_players) != 0) {
     if ((game.multiplayer < 3) || (human_civ[0] == civ)) {
       dialog2.run(civ);

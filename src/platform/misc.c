@@ -74,6 +74,17 @@ static WINBOOL file_dialog(OPENFILENAMEA *ofn, const char *kind)
     static int real = -1;
     if (real < 0)
         real = getenv("CIV2_REAL_FILEDLG") != NULL;     /* test the dialog itself in a replay */
+    if (!strcmp(kind, "Open") && start_file_dialog(ofn->lpstrFile, (int)ofn->nMaxFile)) {
+        /* --load=FILE (src/game/start.cpp) */
+        const char *base = strrchr(ofn->lpstrFile, '\\'), *dot = strrchr(ofn->lpstrFile, '.');
+        if (!base)
+            base = strrchr(ofn->lpstrFile, '/');
+        if (ofn->lpstrFileTitle)
+            snprintf(ofn->lpstrFileTitle, ofn->nMaxFileTitle, "%s", base ? base + 1 : ofn->lpstrFile);
+        ofn->nFileOffset = (WORD)(base ? base - ofn->lpstrFile + 1 : 0);
+        ofn->nFileExtension = (WORD)(dot && dot > base ? dot - ofn->lpstrFile + 1 : 0);
+        return TRUE;
+    }
     if (plat_replay && !real)
         return replay_file_dialog(ofn, kind);
     return plat_file_dialog(ofn, !strcmp(kind, "Save"));

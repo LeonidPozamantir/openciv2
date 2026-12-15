@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openciv2.github.io/openciv2/bot-protocol.schema.json",
+  "title": "OpenCiv2 bot protocol, version 2",
+  "description": "One JSON object a line each way between the game and a bot (docs/BOTS.md). GameMessage: what the game sends; BotMessage: what the bot sends. Objects may gain keys in later versions: a bot ignores those it does not know.",
+  "oneOf": [{"$ref": "#/$defs/GameMessage"}, {"$ref": "#/$defs/BotMessage"}],
+  "$defs": {
+    "GameMessage": {
+      "oneOf": [
+        {"$ref": "#/$defs/Hello"}, {"$ref": "#/$defs/Turn"}, {"$ref": "#/$defs/State"},
+        {"$ref": "#/$defs/Result"}, {"$ref": "#/$defs/Question"}, {"$ref": "#/$defs/Message"},
+        {"$ref": "#/$defs/GameOver"}, {"$ref": "#/$defs/Error"}, {"$ref": "#/$defs/End"}
+      ]
+    },
+    "BotMessage": {"oneOf": [{"$ref": "#/$defs/Action"}, {"$ref": "#/$defs/Answer"}]},
+
+    "int": {"type": "integer"},
+    "point": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2, "description": "[x, y]; x doubled: squares where x + y is even, east is x + 2"},
+    "civ_id": {"type": "integer", "minimum": 0, "maximum": 7},
+
+    "Hello": {
+      "type": "object", "description": "Once, before the first turn (after a new game's set-up questions).",
+      "required": ["type", "version", "civ", "map", "directions", "city_squares", "move_fragments", "unit_types", "improvements", "advances", "terrain", "governments"],
+      "properties": {
+        "type": {"const": "hello"},
+        "version": {"const": 2},
+        "civ": {"$ref": "#/$defs/civ_id"},
+        "map": {"type": "object", "required": ["width", "height", "flat"], "properties": {"width": {"type": "integer"}, "height": {"type": "integer"}, "flat": {"type": "boolean"}}},
+        "directions": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 8, "maxItems": 8},
+        "city_squares": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 21, "maxItems": 21},
+        "move_fragments": {"type": "integer"},
+        "unit_types": {"type": "array", "items": {"$ref": "#/$defs/UnitType"}},
+        "improvements": {"type": "array", "items": {"$ref": "#/$defs/Improvement"}},
+        "advances": {"type": "array", "items": {"$ref": "#/$defs/Advance"}},
+        "terrain": {"type": "array", "items": {"$ref": "#/$defs/Terrain"}},
+        "governments": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "UnitType": {
+      "type": "object",
+      "required": ["id", "name", "attack", "defense", "move", "hp", "firepower", "cost", "hold", "domain", "role", "requires", "obsolete_by", "flags"],
+      "properties": {
+        "id": {"type": "integer"}, "name": {"type": "string"},
+        "attack": {"type": "integer"}, "defense": {"type": "integer"},
+        "move": {"type": "integer", "description": "in move fragments"},
+        "hp": {"type": "integer"}, "firepower": {"type": "integer"},
+        "cost": {"type": "integer", "description": "shields"}, "hold": {"type": "integer"},
+        "domain": {"enum": [0, 1, 2], "description": "0 land, 1 air, 2 sea"},
+        "role": {"type": "integer", "description": "5 settlers"},
+        "requires": {"type": "integer", "description": "advance, -1 none"},
+        "obsolete_by": {"type": "integer", "description": "advance, -1 none"},
+        "flags": {"type": "integer"}
+      }
+    },
+    "Improvement": {
+      "type": "object", "required": ["id", "name", "cost", "upkeep", "requires", "wonder"],
+      "properties": {"id": {"type": "integer", "minimum": 1}, "name": {"type": "string"}, "cost": {"type": "integer"}, "upkeep": {"type": "integer"}, "requires": {"type": "integer"}, "wonder": {"type": "boolean"}}
+    },
+    "Advance": {
+      "type": "object", "required": ["id", "name", "requires", "category", "epoch"],
+      "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "requires": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}, "category": {"type": "integer"}, "epoch": {"type": "integer"}}
+    },
+    "Terrain": {
+      "type": "object", "required": ["id", "name", "move_cost", "defense", "food", "shields", "trade"],
+      "properties": {"id": {"type": "integer", "description": "10: ocean"}, "name": {"type": "string"}, "move_cost": {"type": "integer"}, "defense": {"type": "integer"}, "food": {"type": "integer"}, "shields": {"type": "integer"}, "trade": {"type": "integer"}}
+    },
+
+    "Civ": {
+      "type": "object",
+      "required": ["gold", "tax", "science", "luxury", "max_rate", "government", "researching", "research_progress", "research_cost", "advances", "spaceship"],
+      "properties": {
+        "gold": {"type": "integer"}, "tax": {"type": "integer"}, "science": {"type": "integer"}, "luxury": {"type": "integer"},
+        "max_rate": {"type": "integer"}, "government": {"type": "integer"},
+        "researching": {"type": "integer"}, "research_progress": {"type": "integer"}, "research_cost": {"type": "integer"},
+        "advances": {"type": "array", "items": {"type": "integer"}},
+        "spaceship": {
+          "type": "object", "required": ["exists", "launched", "arrival_year", "parts"],
+          "properties": {"exists": {"type": "boolean"}, "launched": {"type": "boolean"}, "arrival_year": {"type": "integer"},
+                         "parts": {"type": "array", "items": {"type": "integer"}, "minItems": 6, "maxItems": 6, "description": "structurals, 2 components, 3 modules"}}
+        }
+      }
+    },
+    "Other": {
+      "type": "object", "required": ["civ", "name", "war", "ceasefire", "peace", "alliance", "embassy"],
+      "properties": {"civ": {"$ref": "#/$defs/civ_id"}, "name": {"type": "string"}, "war": {"type": "boolean"}, "ceasefire": {"type": "boolean"}, "peace": {"type": "boolean"}, "alliance": {"type": "boolean"}, "embassy": {"type": "boolean"}}
+    },
+    "Unit": {
+      "type": "object", "required": ["index", "id", "type", "x", "y", "moves_left", "hp", "veteran", "orders", "home_city"],
+      "properties": {
+        "index": {"type": "integer", "description": "used in actions"}, "id": {"type": "integer", "description": "stable while the unit lives"},
+        "type": {"type": "integer"}, "x": {"type": "integer"}, "y": {"type": "integer"},
+        "moves_left": {"type": "integer", "description": "move fragments"}, "hp": {"type": "integer"}, "veteran": {"type": "boolean"},
+        "orders": {"type": "integer", "description": "-1 none, 1 fortifying, 2 fortified, 3 sentry, 4-10 terrain work, 11 Go To"},
+        "home_city": {"type": "integer"}, "goto": {"$ref": "#/$defs/point"}, "automated": {"type": "boolean"}
+      }
+    },
+    "City": {
+      "type": "object",
+      "required": ["index", "id", "name", "x", "y", "size", "food_box", "shield_box", "building", "food", "shields", "trade", "science", "tax", "happy", "unhappy", "disorder", "celebrating", "worked", "specialists", "improvements"],
+      "properties": {
+        "index": {"type": "integer"}, "id": {"type": "integer"}, "name": {"type": "string"},
+        "x": {"type": "integer"}, "y": {"type": "integer"}, "size": {"type": "integer"},
+        "food_box": {"type": "integer"}, "shield_box": {"type": "integer"},
+        "building": {"oneOf": [
+          {"type": "object", "required": ["unit_type"], "properties": {"unit_type": {"type": "integer"}}, "additionalProperties": false},
+          {"type": "object", "required": ["improvement"], "properties": {"improvement": {"type": "integer"}}, "additionalProperties": false}]},
+        "food": {"type": "integer"}, "shields": {"type": "integer"}, "trade": {"type": "integer"}, "science": {"type": "integer"}, "tax": {"type": "integer"},
+        "happy": {"type": "integer"}, "unhappy": {"type": "integer"}, "disorder": {"type": "boolean"}, "celebrating": {"type": "boolean"},
+        "worked": {"type": "integer", "description": "a bit per city square"}, "specialists": {"type": "integer"},
+        "improvements": {"type": "array", "items": {"type": "integer"}}
+      }
+    },
+    "SeenUnit": {"type": "object", "required": ["owner", "type", "x", "y"], "properties": {"owner": {"$ref": "#/$defs/civ_id"}, "type": {"type": "integer"}, "x": {"type": "integer"}, "y": {"type": "integer"}}},
+    "SeenCity": {"type": "object", "required": ["owner", "name", "x", "y", "size"], "properties": {"owner": {"$ref": "#/$defs/civ_id"}, "name": {"type": "string"}, "x": {"type": "integer"}, "y": {"type": "integer"}, "size": {"type": "integer"}}},
+    "Square": {"type": "array", "items": {"type": "integer"}, "minItems": 6, "maxItems": 6, "description": "[x, y, terrain, special (0-2), river (0/1), improvements: 4 irrigation, 8 mine, 0x10 road, 0x20 railroad, 0x40 fortress, 0x42 airbase, 0x80 pollution; 2 a city, 1 units]"},
+
+    "TurnBody": {
+      "type": "object",
+      "required": ["turn", "year", "civ", "others", "units", "cities", "seen_units", "seen_cities", "squares"],
+      "properties": {
+        "turn": {"type": "integer"}, "year": {"type": "integer", "description": "negative: before Christ"},
+        "civ": {"$ref": "#/$defs/Civ"},
+        "others": {"type": "array", "items": {"$ref": "#/$defs/Other"}},
+        "units": {"type": "array", "items": {"$ref": "#/$defs/Unit"}},
+        "cities": {"type": "array", "items": {"$ref": "#/$defs/City"}},
+        "seen_units": {"type": "array", "items": {"$ref": "#/$defs/SeenUnit"}},
+        "seen_cities": {"type": "array", "items": {"$ref": "#/$defs/SeenCity"}},
+        "squares": {"type": "array", "items": {"$ref": "#/$defs/Square"}}
+      }
+    },
+    "Turn": {"allOf": [{"$ref": "#/$defs/TurnBody"}, {"properties": {"type": {"const": "turn"}}, "required": ["type"]}], "description": "The start of each of the bot's turns."},
+    "State": {"allOf": [{"$ref": "#/$defs/TurnBody"}, {"properties": {"type": {"const": "state"}}, "required": ["type"]}], "description": "Answers the state action."},
+
+    "Result": {
+      "type": "object", "required": ["type", "action", "ok"],
+      "properties": {
+        "type": {"const": "result"}, "action": {"type": "string"}, "ok": {"type": "boolean"}, "error": {"type": "string"},
+        "unit": {"oneOf": [{"$ref": "#/$defs/Unit"}, {"type": "null"}], "description": "null: gone (lost, disbanded, became a city)"},
+        "city": {"$ref": "#/$defs/City"}, "civ": {"$ref": "#/$defs/Civ"},
+        "messages": {"type": "array", "items": {"$ref": "#/$defs/Message"}}
+      }
+    },
+
+    "Ask": {
+      "enum": ["world_size", "world_custom_size", "difficulty", "rivals", "barbarians", "rules", "gender", "tribe", "leader_name", "shuffle_map", "shuffle_starts",
+               "city_name", "research", "research_goal", "government", "revolution", "keep_playing", "launch", "spaceship_component", "spaceship_module",
+               "audience", "ceasefire", "peace", "alliance", "ceasefire_for_gold", "ceasefire_for_advance", "surrender", "peace_for_gold", "tribute", "demand_advance", "sell_advance", "sweetener", "exchange_advances", "diplomacy_menu",
+               "declare_war", "break_peace", "break_ceasefire", "attack_recent_ally"],
+      "description": "A question's kind, for the decisions bots make; other questions have only their section."
+    },
+    "Role": {"enum": ["yes", "no", "accept", "refuse", "pay", "give", "grant", "dismiss", "break", "declare", "cancel", "launch", "stop", "continue", "propulsion", "fuel", "habitation", "life_support", "solar"]},
+    "Option": {
+      "type": "object", "required": ["id", "text", "disabled", "checked"],
+      "properties": {
+        "id": {"type": "integer", "description": "the answer's value"},
+        "text": {"type": "string"}, "disabled": {"type": "boolean"}, "checked": {"type": "boolean"},
+        "role": {"$ref": "#/$defs/Role"},
+        "advance": {"type": "integer", "description": "ask research / research_goal: the option's advance (= id)"},
+        "government": {"type": "integer", "description": "ask government: the option's government (= id)"}
+      }
+    },
+    "Question": {
+      "type": "object", "required": ["type", "title", "text", "buttons"],
+      "description": "The game waits for an Answer (also in the middle of an action, before its result).",
+      "properties": {
+        "type": {"const": "question"},
+        "file": {"type": "string", "description": "the text file of section, as GAME"},
+        "section": {"type": "string", "description": "the dialog's text section: the same in every language, as PROPOSECEASE"},
+        "ask": {"$ref": "#/$defs/Ask"},
+        "civ": {"$ref": "#/$defs/civ_id", "description": "diplomacy: the other civilization; declare_war, break_*: the one to attack"},
+        "gold": {"type": "integer", "description": "tribute, sell_advance, sweetener: the gold asked; ceasefire_for_gold, peace_for_gold, surrender: the gold offered"},
+        "chance": {"type": "integer", "description": "launch: the percent likelihood of success"},
+        "advance": {"type": "integer", "description": "demand_advance, sell_advance, exchange_advances, ceasefire_for_advance: the advance demanded or offered"},
+        "for_advance": {"type": "integer", "description": "exchange_advances: the advance wanted in return"},
+        "title": {"type": "string"}, "text": {"type": "array", "items": {"type": "string"}},
+        "kind": {"enum": ["choose", "check"]},
+        "options": {"type": "array", "items": {"$ref": "#/$defs/Option"}},
+        "default": {"type": "integer"},
+        "fields": {"type": "array", "items": {"type": "object", "required": ["label", "text"], "properties": {"label": {"type": "string"}, "text": {"type": "string"}}}},
+        "buttons": {"type": "array", "items": {"type": "string"}, "description": "ok, cancel, help, then the dialog's own"}
+      }
+    },
+    "Message": {
+      "type": "object", "required": ["type", "title", "text"],
+      "properties": {
+        "type": {"const": "message"}, "file": {"type": "string"}, "section": {"type": "string"},
+        "title": {"type": "string"}, "text": {"type": "array", "items": {"type": "string"}},
+        "victory": {"type": "boolean", "description": "the victory screen's text"}
+      }
+    },
+    "GameOver": {
+      "type": "object", "required": ["type", "reason", "won", "score", "turn", "year"],
+      "properties": {"type": {"const": "game_over"}, "reason": {"enum": ["lost", "spaceship", "conquest", "defeat", "retired", ""], "description": "spaceship: ours arrived; lost: a rival's arrived; conquest: the others destroyed; defeat: ours destroyed; retired"}, "won": {"type": "boolean"}, "score": {"type": "integer"}, "turn": {"type": "integer"}, "year": {"type": "integer"}}
+    },
+    "Error": {"type": "object", "required": ["type", "error"], "properties": {"type": {"const": "error"}, "error": {"type": "string"}, "line": {"type": "integer"}}},
+    "End": {"type": "object", "required": ["type"], "properties": {"type": {"const": "end"}}},
+
+    "Action": {
+      "oneOf": [
+        {"$ref": "#/$defs/UnitToAction"}, {"$ref": "#/$defs/UnitAction"}, {"$ref": "#/$defs/FoundCity"}, {"$ref": "#/$defs/Airlift"},
+        {"$ref": "#/$defs/Build"}, {"$ref": "#/$defs/CityAction"}, {"$ref": "#/$defs/Work"}, {"$ref": "#/$defs/Specialist"},
+        {"$ref": "#/$defs/Rates"}, {"$ref": "#/$defs/Research"}, {"$ref": "#/$defs/Talk"}, {"$ref": "#/$defs/PlainAction"}
+      ]
+    },
+    "UnitToAction": {"type": "object", "required": ["action", "unit", "to"], "properties": {"action": {"enum": ["move", "goto", "paradrop"]}, "unit": {"type": "integer"}, "to": {"$ref": "#/$defs/point"}}, "additionalProperties": false},
+    "UnitAction": {"type": "object", "required": ["action", "unit"], "properties": {"action": {"enum": ["road", "irrigation", "mine", "transform", "airbase", "fortress", "pollution", "pillage", "fortify", "sentry", "disband", "unload", "home_city", "automate", "wake"]}, "unit": {"type": "integer"}}, "additionalProperties": false},
+    "FoundCity": {"type": "object", "required": ["action", "unit"], "properties": {"action": {"const": "found_city"}, "unit": {"type": "integer"}, "name": {"type": "string"}}, "additionalProperties": false},
+    "Airlift": {"type": "object", "required": ["action", "unit"], "properties": {"action": {"const": "airlift"}, "unit": {"type": "integer"}, "to_city": {"type": "integer"}}, "additionalProperties": false},
+    "Build": {"type": "object", "required": ["action", "city"], "properties": {"action": {"const": "build"}, "city": {"type": "integer"}, "unit_type": {"type": "integer"}, "improvement": {"type": "integer"}}, "oneOf": [{"required": ["unit_type"]}, {"required": ["improvement"]}], "additionalProperties": false},
+    "CityAction": {"type": "object", "required": ["action", "city"], "properties": {"action": {"enum": ["buy", "arrange"]}, "city": {"type": "integer"}}, "additionalProperties": false},
+    "Work": {"type": "object", "required": ["action", "city", "square", "work"], "properties": {"action": {"const": "work"}, "city": {"type": "integer"}, "square": {"type": "integer", "minimum": 0, "maximum": 19}, "work": {"type": "boolean"}}, "additionalProperties": false},
+    "Specialist": {"type": "object", "required": ["action", "city", "index", "kind"], "properties": {"action": {"const": "specialist"}, "city": {"type": "integer"}, "index": {"type": "integer"}, "kind": {"enum": [1, 2, 3], "description": "1 entertainer, 2 taxman, 3 scientist"}}, "additionalProperties": false},
+    "Rates": {"type": "object", "required": ["action", "tax", "science"], "properties": {"action": {"const": "rates"}, "tax": {"type": "integer"}, "science": {"type": "integer"}}, "additionalProperties": false},
+    "Research": {"type": "object", "required": ["action", "advance"], "properties": {"action": {"const": "research"}, "advance": {"type": "integer"}}, "additionalProperties": false},
+    "Talk": {"type": "object", "required": ["action", "civ"], "properties": {"action": {"const": "talk"}, "civ": {"$ref": "#/$defs/civ_id"}}, "additionalProperties": false},
+    "PlainAction": {"type": "object", "required": ["action"], "properties": {"action": {"enum": ["revolution", "spaceship", "state", "end_turn"]}}, "additionalProperties": false},
+
+    "Answer": {
+      "type": "object", "not": {"required": ["action"]},
+      "description": "The answer to a Question; {} takes every default.",
+      "properties": {
+        "answer": {"oneOf": [{"type": "integer", "description": "an option's id"}, {"enum": ["ok", "cancel"]}]},
+        "button": {"type": "integer", "minimum": 1, "description": "one of the question's own buttons, from 1"},
+        "text": {"type": "string"}, "texts": {"type": "array", "items": {"type": "string"}},
+        "checked": {"type": "array", "items": {"type": "integer"}}
+      },
+      "additionalProperties": false
+    }
+  }
+}

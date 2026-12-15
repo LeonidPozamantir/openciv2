@@ -60,6 +60,14 @@ OpenCiv2 on any system with the original game, and either one can host. Network 
 TCP/IP only (the original's IPX/SPX and Dial-Up Networking, of Windows 95's day, are not
 offered), and use TCP port 4993, and UDP port 4994 to find games on a local network.
 
+### Bots
+
+A program of your own can play your civilization: each turn it gets what your civilization knows
+and answers with the moves and orders a human gives, and it answers the game's questions
+(`CIV2_BOT="python3 tools/bots/example.py"`; [BOTS.md](docs/BOTS.md)). `--new`, `--map=FILE` (a
+premade world, as `EARTHSM.MP`) and `--load=FILE` start a game without the menus, for a bot or for
+you.
+
 ## Build and run
 
 To build it yourself, install your copy of Civilization II in `~/Civ2` (the directory with

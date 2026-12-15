@@ -503,6 +503,11 @@ export async function runGame(opts) {
         },
         // (full screen: the page's own, not Alt+Enter's)
         host_full_screen: () => -1,
+        // (bots: not in the browser, docs/BOTS.md)
+        host_bot_open: () => 0,
+        host_bot_write: () => -1,
+        host_bot_read_line: () => -1,
+        host_bot_close: () => {},
         host_usable_size: (pw, ph) => {
             const [w, h] = viewport();
             dv().setInt32(pw, w, true);

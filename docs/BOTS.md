@@ -1,0 +1,226 @@
+# Bots
+
+A program can take the human player's place: a bot. OpenCiv2 starts it when a game is
+under way, and they talk through the bot's standard input and output, one JSON message a line each
+way. At the start of each of your turns the bot gets what your civilization knows; it answers
+with actions, one at a time, each one's result sent back, until it ends the turn. When the game
+asks the player something (a city's name, the next advance to research, a treaty) the bot
+answers that too.
+
+The actions are the human player's own: a move is the one the number pad makes, a city is founded
+as Build City founds it, production is changed as the city window changes it. The game's rules,
+its questions and its messages are therefore the ones a human gets, and the other civilizations
+still treat yours as a human's.
+
+```sh
+CIV2_BOT="python3 tools/bots/example.py" build/OpenCiv2 --load=Ca_Auto.SAV
+CIV2_BOT="python3 tools/bots/example.py" build/OpenCiv2 --new
+```
+
+From the first turn of yours (or the first question the game asks after the game has begun) the
+bot plays it. `tools/bots/example.py` is a small example in Python, standard library only:
+settlers found cities, the other units explore or fortify, cities build a defender then settlers,
+it talks once with each civilization it meets, and every question gets the game's default
+answer. It writes what it does on its standard error.
+
+`tools/bots/conqueror.py` plays to win by conquest. Started with `--new`, it chooses the game
+itself (a small world, Chieftain, three civilizations, villages only; `CONQ_WORLD=Normal`,
+`CONQ_CIVS=7` and `CONQ_LEVEL=1` to `5`, Warlord to Deity, choose others); then it founds a
+dozen cities, keeps a defender in each, researches toward better soldiers and Monarchy, refuses peace and breaks cease-fires, and sends its attackers
+on the nearest enemy city. When no enemy is left within reach by land, two ships explore the seas,
+and the attackers gather in a port, board ships and land beside an enemy city. With
+`CONQ_GOAL=space` it plays for the spaceship instead (peace, Republic, science, the Apollo
+Program, the parts, the launch). In a test game it
+destroyed the Germans, the Chinese and the French (the Chinese's rebels) by A.D. 780, turn 240,
+with a score of 1008, and the game ended.
+
+## Starting a game
+
+Without any of these options the game opens on its main menu, as usual, and you start or load the game
+the bot then plays. With one, no menu is shown:
+
+* `--load=FILE`: Load a Game, the saved game `FILE` (a name in the game's folder, as
+  `Ca_Auto.SAV`, or a path).
+* `--map=FILE`: Play a Premade World, the map `FILE` (as `--load`: `EARTHMD.MP` for the Earth,
+  or `EUROPE.MP`, or another), its set-up's questions then as `--new`'s.
+* `--new`: Start a New Game. With a bot the set-up's questions (the world's size, difficulty,
+  opponents, civilization, the leader's name ...) are the bot's, as `question`s before its
+  `hello`; without one each takes its default answer: the choices made last time, as the menus
+  preselect them. Building the world takes a moment.
+
+Otherwise each question until the game has begun takes its default answer, as Enter would. If the game
+does not start (no such file), the main menu is shown. The same as `CIV2_START=load:FILE`,
+`CIV2_START=map:FILE` or `CIV2_START=new` in the environment; with no bot, the game starts as well, for you to play.
+
+The command runs under the system's shell (`/bin/sh -c`, or `cmd.exe /c` on Windows). The bot's
+standard error is the game's. One bot plays the player's civilization in a single-player game; the
+browser version and network games have none. If the bot's program ends, its turns are left to
+you.
+
+## Messages from the game
+
+Each is an object with a `type`.
+
+**`hello`**, once, before anything else:
+
+| key | |
+|---|---|
+| `version` | 2 |
+| `civ` | the bot's civilization (1 to 7) |
+| `map` | `width`, `height`, `flat` |
+| `directions` | the eight directions as `[dx, dy]` (a unit's neighbours) |
+| `city_squares` | a city's 21 squares as `[dx, dy]`, in the order of the city's `square` numbers |
+| `move_fragments` | the fragments of a move point (`moves_left` counts fragments) |
+| `unit_types` | `id`, `name`, `attack`, `defense`, `move` (fragments), `hp`, `firepower`, `cost` (shields), `hold`, `domain` (0 land, 1 air, 2 sea), `role` (5 settlers), `requires` and `obsolete_by` (advances, -1 none), `flags` |
+| `improvements` | `id` (1 to 66), `name`, `cost`, `upkeep`, `requires`, `wonder` (39 and up) |
+| `advances` | `id` (0 to 99), `name`, `requires` (two, -1 none), `category`, `epoch` |
+| `terrain` | `id` (0 to 10; 10 the ocean), `name`, `move_cost`, `defense`, `food`, `shields`, `trade` |
+| `governments` | their names, by number |
+
+The map's x is doubled, as the game's: the squares are those where x + y is even, and a step
+east is x + 2. On a round world x wraps at `width`.
+
+**`turn`**, at the start of each of the bot's turns (after its units' standing orders, Go To and
+terrain work, have been carried out as a human's are):
+
+| key | |
+|---|---|
+| `turn`, `year` | the year negative before Christ |
+| `civ` | `gold`, `tax`, `science`, `luxury` (tenths), `max_rate`, `government`, `researching`, `research_progress`, `research_cost`, `advances`, `spaceship` (`exists`, `launched`, `arrival_year`, `parts`: structurals, the two components and the three modules) |
+| `others` | each civilization yours has met: `civ`, `name`, `war`, `ceasefire`, `peace`, `alliance`, `embassy` |
+| `units` | yours: `index` (for actions), `id`, `type`, `x`, `y`, `moves_left`, `hp`, `veteran`, `orders` (-1 none, 1 fortifying, 2 fortified, 3 sentry, 4 to 10 terrain work, 11 Go To), `home_city`, `goto`, `automated` |
+| `cities` | yours: `index`, `id`, `name`, `x`, `y`, `size`, `food_box`, `shield_box`, `building` (`{"unit_type": n}` or `{"improvement": n}`), `food`, `shields`, `trade`, `science`, `tax`, `happy`, `unhappy`, `disorder`, `celebrating`, `worked` (the squares worked, a bit for each), `specialists`, `improvements` |
+| `seen_units` | the others' units where you see them, as the map shows them: `owner`, `type`, `x`, `y` |
+| `seen_cities` | the others' cities on squares you have seen: `owner`, `name`, `x`, `y`, `size` (as last seen) |
+| `squares` | every square you have seen: `[x, y, terrain, special (0 none, 1, 2), river (0 or 1), improvements]`, the improvements as you last saw them: 4 irrigation, 8 mine (both: farmland), 0x10 road, 0x20 railroad, 0x40 fortress, 0x42 airbase, 0x80 pollution; 2 a city, 1 units |
+
+What you have not seen is not sent (no fog of war beyond the game's own).
+
+**`result`**, after each action: `action`, `ok`, `error` (if not ok), `unit` (the unit after
+it, or `null` if it is gone: lost in battle, disbanded, become a city), `city` (for a city's
+action), `civ` (as in `turn`), and `messages`: what the game told the player meanwhile (each a
+`message`, below).
+
+**`question`**: the game asks the player something, and waits for the bot's answer (also in the
+middle of an action: before its result). `title`, `text` (its lines), and as it has them:
+`options` (`id`, `text`, `disabled`, `checked`) with `kind` (`choose` one, or `check` some) and
+`default`, `fields` (text to type: `label`, `text` as it starts), `buttons` (`ok`, `cancel`,
+`help`, and any of its own). See also Typed questions.
+
+**`message`**: the game tells the player something (`title`, `text`, and `section` as a
+question's) outside an action, during another civilization's turn for one. No answer.
+
+**`state`**: as `turn`, when the bot asks for it again.
+
+**`error`**: a line from the bot that is not a JSON object (the game reads on).
+
+**`game_over`**: the game is over: `reason` (`conquest`: the others destroyed;
+`spaceship`: ours arrived; `defeat`: ours destroyed; `lost`: a rival's spaceship arrived; `retired`;
+also a scenario's end), `won`, `score`, `turn`, `year`. The game then asks whether to
+keep playing (a `question`; its default, "No", ends the game). Before it, a won game's message
+has `"victory": true` (the victory screen's text, or the spaceship's arrival: section
+`CENTAURI`). The score's windows and the Hall of Fame,
+which wait for a click, are not shown to a bot.
+
+**`end`**: the game is ending. When the bot's game started with `--new` or `--load` ends, the
+program ends too.
+
+## Messages from the bot
+
+An action: `{"action": ...}` and its arguments. Each gets a `result`.
+
+| action | arguments | |
+|---|---|---|
+| `move` | `unit`, `to: [x, y]` | one step to a square next to it; into an enemy, an attack (as the number pad) |
+| `goto` | `unit`, `to: [x, y]` | Go To: it moves now and in the turns after |
+| `found_city` | `unit`, `name` (optional) | Build City (or join the city it is in); without a name the game asks |
+| `road`, `irrigation`, `mine`, `transform`, `airbase`, `fortress`, `pollution` | `unit` | terrain work |
+| `pillage`, `fortify`, `sentry`, `disband`, `unload`, `home_city`, `automate` | `unit` | the Orders menu's |
+| `airlift` | `unit`, `to_city` (optional) | from a city with an Airport to another; without `to_city` the game asks |
+| `paradrop` | `unit`, `to: [x, y]` | from a city, before the unit moves, within the paradrop range |
+| `wake` | `unit` | its orders cleared |
+| `build` | `city`, `unit_type` or `improvement` | the production changed (the change's shields lost, as the city window's Change) |
+| `buy` | `city` | the production bought |
+| `work` | `city`, `square` (0 to 19), `work` (true or false) | a square worked by a specialist, or its worker made one |
+| `specialist` | `city`, `index`, `kind` (1 entertainer, 2 taxman, 3 scientist) | |
+| `arrange` | `city` | the citizens arranged by the game |
+| `rates` | `tax`, `science` (tenths; luxury the rest) | |
+| `research` | `advance` | while nothing is researched, or nothing gained yet (later the game asks) |
+| `revolution` | | the Kingdom menu's Revolution (the game asks for the government) |
+| `talk` | `civ` | talks with a civilization met (the Foreign Minister's emissary): the proposals, the answers and the treaties are the game's questions |
+| `spaceship` | | the spaceship's report; while it can be launched, its question has a Launch button (`{"button": 1}`, then the game asks to confirm) |
+| `state` | | the `turn` message again, as `state` |
+| `end_turn` | | |
+
+`unit` and `city` are the `index` of `turn`. An answer to a `question` is an object without
+`action`:
+
+| key | |
+|---|---|
+| `answer` | an option's `id`, `"ok"` or `"cancel"`; left out: the default |
+| `button` | one of the question's own buttons, by number from 1 |
+| `text` / `texts` | the field's text / each field's (left out: as they were) |
+| `checked` | the ids of the options to check |
+
+`{}` takes every default.
+
+## Typed questions
+
+Each question (and message) has `section`: the game's text section it comes from (`file`: the
+text file, `GAME`), as `PROPOSECEASE` or `KEEPPLAYING`. It is the same in every language and
+every version of the texts.
+
+The questions bots decide on also have `ask`, the options a `role`, and what goes with them:
+
+| `ask` | section | options | with |
+|---|---|---|---|
+| `world_size`, `difficulty`, `rivals`, `barbarians`, `rules`, `gender`, `tribe`, `leader_name` | the set-up's | ids: world 0 small, 1 normal, 2 large; difficulty 0 Chieftain to 5 Deity; rivals 7 − the civilizations; barbarians 0 villages only to 3 raging hordes | |
+| `shuffle_map`, `shuffle_starts` | `USESEED`, `USESTARTLOC` | `yes`, `no` | |
+| `city_name` | `NAMECITY` | (a field) | |
+| `research`, `research_goal` | `RESEARCH`, `RESEARCHGOAL` | `advance` (the id) | |
+| `government` | `PICKGOVT` | `government` (the id) | |
+| `revolution` | `REVOLUTION` | `yes`, `no` | |
+| `keep_playing` | `KEEPPLAYING` | `stop`, `continue` | |
+| `launch` | `LAUNCH` | `cancel`, `launch` | `chance` (percent) |
+| `spaceship_component` | `COMPONENT` | `propulsion`, `fuel` (the kind of the component just built) | |
+| `spaceship_module` | `MODULE` | `habitation`, `life_support`, `solar` | |
+| `audience` | `EMISSARY` | `grant`, `dismiss` | `civ` |
+| `ceasefire`, `peace`, `alliance` | `PROPOSECEASE`, `PROPOSEPEACE`, `PROPOSEALLIANCE` | `accept`, `refuse` | `civ` |
+| `ceasefire_for_gold`, `peace_for_gold`, `surrender` (all their gold and advances) | `GIVECASH`, `CASHFORPEACE`, `GROVEL` | `refuse`, `accept` | `civ`, `gold` (offered) |
+| `ceasefire_for_advance` | `GIVECIV` | `refuse`, `accept` | `civ`, `advance` (offered) |
+| `tribute` | `TRIBUTE*` | `refuse`, `pay` | `civ`, `gold` |
+| `demand_advance` | `TAKECIV*` | `refuse`, `give` | `civ`, `advance` |
+| `sell_advance` | `SELLTECH*` | `refuse`, `pay` | `civ`, `gold`, `advance` |
+| `sweetener` | `PERHAPSTHROWIN*` | `refuse`, `pay` | `civ`, `gold` |
+| `exchange_advances` | `EXCHANGE0`, `EXCHANGE1` | `refuse`, `accept` (a third: a counter-offer) | `civ`, `advance`, `for_advance` |
+| `diplomacy_menu` | `DIPLOMACYMENU` | | `civ` |
+| `declare_war` | `ANNOY` | `cancel`, `declare` | `civ` |
+| `break_peace`, `break_ceasefire`, `attack_recent_ally` | `ANNOYPEACE`, `ANNOYCEASE`, `ANNOYVASSAL` | `cancel`, `break` | `civ` |
+
+`civ` is the other civilization. The answer is the `id` of the option with the role
+wanted. `docs/bot-protocol.schema.json` is the whole protocol as a JSON Schema (draft 2020-12):
+every message each way, a type each.
+
+`tools/bots/civ2bot.py` is a client for Python: the messages as `TypedDict`s, `Ask` and `Role`,
+the actions as functions (`Move(unit, to)`, `BuildUnit(city, type)` ...), `answer_role(q, role)`,
+and `Bot`, a base class that runs the loop (`on_turn`, `on_question`, `on_message`,
+`on_game_over`; `act(action)` returns the result). Both sample bots use it. With
+`CIV2BOT_RECORD=FILE` it records the session, and `tools/bots/check_protocol.py FILE` checks every
+message against the schema.
+
+## Tests
+
+`harness/extras/x-bot.txt` (`make test-extras NAMES=x-bot`) has `tools/bots/example.py` play a
+saved game loaded with `CIV2_START=load:` (some 30 turns, its talks with the Sioux among them), and
+a new game started with `CIV2_START=new` (some 60 turns); the run's log
+(`run/extras-x-bot/hook.log`) has a `bot:` line for each action and question. The game's side is
+`src/game/bot.cpp` and `src/game/start.cpp`, the bot's program started and read in
+`src/host/host_bot.c`.
+
+A caravan's or a diplomat's choices on entering a city are the game's questions, as for a
+human. When the bot plays, a window that waits for the player's click (a report such as the
+Foreign Minister's on a new embassy, a movie, ...) returns at once; and these are not opened: the city window after a city's founding, the
+Civilopedia on a new advance, a wonder's movie, the throne room, the spaceship's window (its
+report is a question instead), the victory screen and the score's windows, and the tax rate
+window (rates over the government's most are
+lowered, and the bot told). One bot plays a game.

@@ -5927,7 +5927,8 @@ void DestroyedCivsWindow::run()
   if (2 < game.multiplayer) {
     surface_wnd.window.set_modal_idle_callback(net_modal_idle_poll);
   }
-  surface_wnd.window.run_modal_loop();
+  if (!bot_victory((const char *)text_buf))    /* (port) a bot: told, no click awaited (docs/BOTS.md) */
+    surface_wnd.window.run_modal_loop();
   surface_wnd.window.set_modal_idle_callback(0);
   surface_wnd.window.release_capture();
   surface_wnd.window.hide();

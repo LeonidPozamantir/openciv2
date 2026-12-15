@@ -1,0 +1,5 @@
+# harness/extras_suite.py --bless: CIV2_BOT=/work/tools/bots/example.py CIV2_START=load:Ca_Auto.SAV
+00-start 1024x768 cc37cff08b2c0b7bfe6c15924dc6f3f3807944d1968e46c2e64c2aa3ce49fb95
+01 1024x768 e95ead7370a2a3a848b0321ab3eec527cf189223fbced531caf10a4c68df0661
+02 1024x768 86caae1ad370a7c39afa7f0398c92465915f2f82d483dd8a79c333af9c05b964
+rand 2241 4abc3b2a13ff59eff3386acaf30102f4e67082603525011a4e69e53b207992e8
