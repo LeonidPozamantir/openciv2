@@ -87,8 +87,6 @@ OpenCiv2 會修正原版遊戲的錯誤：包括其規則、電腦玩家與介�
 自動：在 Windows 上依其顯示縮放（設定 > 顯示），其他系統依螢幕大小。
 @@openciv2.scale.fullscreen_note
 全螢幕空間最大：Alt+Enter 可在全螢幕與視窗間切換（Mac 上也可用 Ctrl+Cmd+F），遊戲下次會以離開時的方式啟動。
-@@openciv2.scale.limited
-%d 放不進遊戲視窗：遊戲至少需要 640x480 個自身像素，因此以 %d 繪製。全螢幕（Alt+Enter）可留出更多空間。
 @@openciv2.scale.auto
 自動
 @@openciv2.scale.one

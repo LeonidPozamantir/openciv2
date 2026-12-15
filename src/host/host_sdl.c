@@ -140,10 +140,13 @@ static int system_scale(void)
 
 /* Once the window manager is done (maximizing): the desktop in its pixels
    (macOS: its size is in points) over scale (0: Windows' display scale,
-   system_scale; elsewhere host_desktop_scale).  Returns the scale, 0: none. */
+   system_scale; elsewhere host_desktop_scale), at least 640x480.  A scale
+   asked for (CIV.INI's Scale=) is kept where it leaves less: the desktop
+   is then shrunk a little to fit the window (fit_desktop), as asked.
+   Returns the scale, 0: none. */
 static int size_desktop(int32_t *w, int32_t *h, int scale)
 {
-    int cw = 0, ch = 0;
+    int cw = 0, ch = 0, asked = scale;
     if (!create_renderer())
         return 0;
     if (SDL_GetRendererOutputSize(renderer, &cw, &ch) || cw < 640 || ch < 480) {
@@ -152,9 +155,9 @@ static int size_desktop(int32_t *w, int32_t *h, int scale)
     }
     if (scale < 1)
         scale = system_scale();
-    scale = host_desktop_scale(cw, ch, scale);
-    *w = screen_w = cw / scale;
-    *h = screen_h = ch / scale;
+    scale = asked > 0 ? asked : host_desktop_scale(cw, ch, scale);
+    *w = screen_w = cw / scale < 640 ? 640 : cw / scale;
+    *h = screen_h = ch / scale < 480 ? 480 : ch / scale;
     follows_window = 1;
     return make_texture(screen_w, screen_h) ? scale : 0;
 }

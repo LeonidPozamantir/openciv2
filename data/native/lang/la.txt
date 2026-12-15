@@ -86,8 +86,6 @@ In album subtilis resolutionis ludus maior pingitur, ut acutus maneat: quodque e
 Sua sponte: in Windows secundum eius magnitudinem (Settings > Display), alibi secundum albi magnitudinem.
 @@openciv2.scale.fullscreen_note
 Totum album plurimum spatii praebet: Alt+Enter inter totum album et fenestram mutat (in Mac etiam Ctrl+Cmd+F), et ludus incipit ut relictus est.
-@@openciv2.scale.limited
-%d in fenestra ludi non capitur: ludus saltem 640x480 punctorum suorum eget, itaque ad %d pingitur. Totum album (Alt+Enter) plus spatii praebet.
 @@openciv2.scale.auto
 Sua sponte
 @@openciv2.scale.one

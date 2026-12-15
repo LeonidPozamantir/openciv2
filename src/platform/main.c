@@ -123,7 +123,7 @@ void plat_present_now(void)
    (then shrunk to fit).  Not while a popup menu is drawn on the screen
    itself: once it is gone.  In a game the windows are then arranged anew,
    as View > Arrange Windows does (where the game would take the command). */
-static int want_scale, resize_w, resize_h;
+static int want_scale, scale_asked, resize_w, resize_h;
 
 /* Full screen or a window, as Alt+Enter (or macOS' green button) left it:
    [OpenCiv2] FullScreen= for the next start (not in a replay). */
@@ -139,7 +139,10 @@ static void remember_full_screen(void)
 
 static void resize_desktop(void)
 {
-    int k = host_desktop_scale(resize_w, resize_h, want_scale), w = resize_w / k, h = resize_h / k, id;
+    /* (a scale asked for in Settings kept, the desktop shrunk to fit if
+       need be: src/host/host_sdl.c, size_desktop) */
+    int k = scale_asked ? scale_asked : host_desktop_scale(resize_w, resize_h, want_scale);
+    int w = resize_w / k, h = resize_h / k, id;
     HWND main_wnd = 0;
     Window *c;
     if (!resize_w || plat_overlay)
@@ -357,6 +360,7 @@ int main(int argc, char **argv)
         plat_host_frame = !classic;
         plat_lock_panels = !classic;
         plat_fullscreen = fullscreen;
+        scale_asked = !classic && want >= 1 && want <= 4 ? want : 0;
         if (!classic && !scale && (k = host_open_native_window(&dw, &dh, fullscreen ? 1 : 2, want))) {
             screen_w = dw;
             screen_h = dh;

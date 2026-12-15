@@ -103,8 +103,7 @@ original keeps it. It is not one of the original's bugs, so it is not in [BUGS.m
 The game opens in a window, maximized to fill the screen. Alt+Enter switches between full screen
 and the window (on a Mac also Ctrl+Cmd+F or the window's green button), and the game starts the
 next time as it was left (`FullScreen=` in `CIV.INI`, written when it changes). Full screen has
-the most room: on a 4K screen with Windows' display scale at 400% the window leaves too little
-for step 4 (below), full screen does not.
+the most room: on a 4K screen the window leaves too little for step 4 (below), full screen does not.
 
 On a high-resolution screen the game is drawn larger, in whole steps, so it stays sharp: each
 of the game's pixels becomes 2×2, 3×3 or 4×4 of the screen's. On Windows the step follows the
@@ -113,9 +112,11 @@ step: 100% 1 (the original's look), 150% and 200% 2, 300% 3. Elsewhere it is the
 brings the game nearest the original's 1024×768 (in area), leaving it at least 800×560: a
 MacBook Air's window 3 (the game at 980×594), a 4K screen 3 (1280×720), 2560×1440 2
 (1280×720), 1920×1080 1. Settings' *Screen scale* chooses the step instead (Automatic, 1, 2, 3 or
-4; `Scale=` in `CIV.INI`, 0 automatic), the step the game is drawn at chosen to begin with; it
-takes effect the next time the game starts. The game is never made smaller than 640×480: a step
-that would leave it smaller is lowered (the page says so).
+4; `Scale=` in `CIV.INI`, 0 automatic), the step chosen to begin with (with Automatic the one it gives); it
+takes effect the next time the game starts. The game is never made smaller than 640×480: Automatic
+takes a smaller step where a larger one would leave less; a step chosen in Settings is kept, and
+where it leaves less the game is drawn at 640×480 (or wider) and shrunk a little to fit the window,
+a little soft (on a 4K screen, step 4 in a window; full screen has room for it).
 
 Text is drawn with fonts that have the widths of Windows' Times New Roman, Arial and Courier
 New (the Liberation fonts, `data/native/fonts_win.bin`), so it is laid out as the original's on
@@ -165,7 +166,7 @@ what can be chosen, each opening a dialog of its own (OK writes the choices, Can
   original Civilization II files"; ticking them then opens a dialog that offers to find those
   files ([below](#classic-graphics-without-the-original-files)).
 - **Screen scale**: Automatic (`Scale=0`, the default) or 1 to 4 of the screen's pixels each
-  way per pixel of the game ([above](#screen-scale)), the step in use chosen to begin with.
+  way per pixel of the game ([above](#screen-scale)), the step chosen (with Automatic the one it gives) selected to begin with.
 - **Rule changes** and **Limits**: the [rule changes](#rule-changes) and the limits.
 - **Interface additions**: the additions above.
 - **Colours and messages**: the colour correction (`Gamma=`, `Brightness=`, `Contrast=`) and

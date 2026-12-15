@@ -399,12 +399,11 @@ static int page_graphics(Choices *c)
 
 /* Screen scale: Automatic (Scale=0) or 1 to
    4 pixels of the screen per pixel of the game (src/platform/main.c), the
-   step the game is drawn at chosen to begin with (left as it is, Automatic
-   stays).  1 if changed. */
+   step chosen to begin with (with Automatic the one it gives: left as it
+   is, Automatic stays).  1 if changed. */
 static int page_scale(Choices *c)
 {
     static const char *const steps[] = {"scale.auto", "scale.one", "scale.two", "scale.three", "scale.four"};
-    char note[256];
     int i, choice, now = plat_scale < 1 ? 1 : plat_scale > 4 ? 4 : plat_scale;
     Dialog d(0x4000);
     dialog_begin(d, extras_text("scale.title"), 480);
@@ -412,16 +411,12 @@ static int page_scale(Choices *c)
     paragraph(d, extras_text("scale.auto_note"), 0);
     if (plat_restart(0) != 2)
         paragraph(d, extras_text("scale.fullscreen_note"), 0);
-    /* (a step chosen that the window has no room for: the step it has) */
-    if (c->scale > now) {
-        snprintf(note, sizeof note, extras_text("scale.limited"), c->scale, now);
-        paragraph(d, note, 0);
-    }
     paragraph(d, extras_text("options.next_start"), 0);
     for (i = 0; i < 5; i++)
         d.add_option(extras_text(steps[i]), i, 0);
-    /* The step the game is drawn at chosen; Automatic where it gives it */
-    d.set_default_choice(now);
+    /* The step chosen; with Automatic the step it gives (left so,
+       Automatic stays) */
+    d.set_default_choice(c->scale ? c->scale : now);
     choice = d.show_modal(0);
     if (choice < 0 || choice > 4 || choice == c->scale || (c->scale == 0 && choice == now))
         return 0;

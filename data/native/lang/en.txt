@@ -86,8 +86,6 @@ On a high-resolution screen the game is drawn larger, so that it stays sharp: ea
 Automatic: on Windows by its display scale (Settings > Display), elsewhere by the size of the screen.
 @@openciv2.scale.fullscreen_note
 Full screen leaves the most room: Alt+Enter switches between full screen and a window (on a Mac also Ctrl+Cmd+F), and the game starts as it was left.
-@@openciv2.scale.limited
-%d does not fit in the game's window: the game needs at least 640x480 of its own pixels, so it is drawn at %d. Full screen (Alt+Enter) leaves more room.
 @@openciv2.scale.auto
 Automatic
 @@openciv2.scale.one

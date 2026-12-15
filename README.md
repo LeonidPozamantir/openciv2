@@ -35,7 +35,7 @@ units, moving a stack's units of a type together, higher limits for gold, popula
 map ...). Settings, the last choice of the game's main menu, lets you choose: the bug
 fixes (on by default; each one can be switched in `CIV.INI` too), HD graphics (the default) or
 Classic graphics (the original's pictures), sharp text and interface on high-resolution screens (on
-by default), full screen, the rule changes and the interface additions, kept in `CIV.INI`
+by default), the screen's scale, the rule changes and the interface additions, kept in `CIV.INI`
 ([EXTRAS.md](docs/EXTRAS.md#settings)).
 
 OpenCiv2's own texts (its options, dialogs and set-up) can be translated: English, German,
@@ -50,7 +50,7 @@ The game opens in a window filling the screen. To play full screen, see [EXTRAS.
 By default the map is drawn with new high-resolution art
 (Peter Johnson's art pack in [openciv2-assets](https://github.com/openciv2/openciv2-assets), which comes with OpenCiv2's
 releases; [HD-GRAPHICS.md](docs/HD-GRAPHICS.md), a prototype). For the original's pictures,
-tick Classic graphics in Settings (Graphics and screen), or start it with `--hd=0`.
+tick Classic graphics in Settings (Graphics), or start it with `--hd=0`.
 
 ### Multiplayer
 

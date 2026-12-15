@@ -85,8 +85,6 @@ Auf einem hochauflösenden Bildschirm wird das Spiel größer gezeichnet und bleibt
 Automatisch: unter Windows nach seiner Anzeigeskalierung (Einstellungen > Anzeige), sonst nach der Größe des Bildschirms.
 @@openciv2.scale.fullscreen_note
 Im Vollbild ist am meisten Platz: Alt+Eingabe wechselt zwischen Vollbild und Fenster (auf dem Mac auch Ctrl+Cmd+F), und das Spiel startet so, wie es verlassen wurde.
-@@openciv2.scale.limited
-%d passt nicht in das Fenster des Spiels: Es braucht mindestens 640x480 eigene Pixel und wird daher mit %d gezeichnet. Im Vollbild (Alt+Eingabe) ist mehr Platz.
 @@openciv2.scale.auto
 Automatisch
 @@openciv2.scale.one
