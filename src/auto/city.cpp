@@ -1576,7 +1576,8 @@ void __cdecl city_set_production(int city,int production)
           dialog2.show_modal(0);
         }
       }
-      if ((cities[city].shield_box == 0) &&
+      /* X54: the AI's free shields on starting a wonder lower its buy price. */
+      if (!extra_rule(X_WONDER_START_BONUS) && (cities[city].shield_box == 0) &&
          (wonder_group = (improvement - IMP_FIRST_WONDER) / 7, *(char *)&civs[civ].wonders_by_group[wonder_group] == '\0'
          )) {
         all_humans_have = 1;

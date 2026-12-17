@@ -48,6 +48,8 @@ Limits
 Interface additions
 @@openciv2.options.colours
 Colours and messages
+@@openciv2.options.leo
+Leo
 @@openciv2.options.language
 Language
 @@openciv2.options.next_start
@@ -122,6 +124,10 @@ Workers hand over their work
 Units of a stack in turn
 @@openciv2.rule.StackSentry
 U sentries the stack
+@@openciv2.leo.title
+Leo
+@@openciv2.leo.fix_wonder_start_bonus
+Fix wonder start bonus
 @@openciv2.limits.title
 Limits
 @@openciv2.limits.intro

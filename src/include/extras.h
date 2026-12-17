@@ -66,6 +66,7 @@ enum {
     X_POP_LIMIT = 51,       /* PopulationLimit= (in 10,000s; the original's 32000) */
     X_GOLD_LIMIT = 52,      /* GoldLimit= (the original's 30000) */
     X_MAP_TILES = 53,       /* MapTilesLimit= (a custom map's tiles; the original's 10000) */
+    X_WONDER_START_BONUS = 54, /* FixWonderStartBonus: no AI shield bonus on starting a wonder */
     X_COUNT = 64
 };
 

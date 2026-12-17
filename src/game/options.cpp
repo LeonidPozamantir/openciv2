@@ -15,6 +15,7 @@
  *   Screen scale         Automatic or 1 to 4 (full screen is no setting:
  *                        Alt+Enter, remembered, src/platform/main.c);
  *   Rule changes, Limits (EXTRAS.md "Rule changes");
+ *   Leo             "Fix wonder start bonus" (the AI's wonder-start shields);
  *   Interface additions, Colours and messages (the colour correction, the
  *                        messages shown on the map).
  *   Language             of OpenCiv2's own texts (src/include/lang.h,
@@ -91,7 +92,7 @@ typedef struct {
     int hd;                         /* Classic graphics unticked */
     int scale;                      /* Scale=: pixels per game pixel, 0 by the screen */
     int sharp, sharp_set;           /* sharp text and interface; SharpText= set (else: on) */
-    int rule[NRULES], extra[NEXTRAS];
+    int rule[NRULES], extra[NEXTRAS], fix_wonder_start_bonus;
     char limit[NLIMITS][16], colour[NCOLOR][256];
     char language[16];              /* Language=: a code, "" (or Auto) the system's */
 } Choices;
@@ -173,6 +174,7 @@ static void read_choices(Choices *c)
         c->language[0] = 0;
     for (i = 0; i < NRULES; i++)
         c->rule[i] = get_int(rules[i].key, 0) != 0;
+    c->fix_wonder_start_bonus = get_int("FixWonderStartBonus", 0) != 0;
     for (i = 0; i < NEXTRAS; i++)
         c->extra[i] = get_int(extras[i].key, strcmp(extras[i].key, "HotkeyUnderlines") != 0) != 0;
     /* the limits in force: the original's while off (0 or none) */
@@ -209,6 +211,8 @@ static void write_choices(const Choices *c, const Choices *old)
     for (i = 0; i < NRULES; i++)
         if (c->rule[i] != old->rule[i])
             put_int(rules[i].key, c->rule[i]);
+    if (c->fix_wonder_start_bonus != old->fix_wonder_start_bonus)
+        put_int("FixWonderStartBonus", c->fix_wonder_start_bonus);
     for (i = 0; i < NEXTRAS; i++)
         if (c->extra[i] != old->extra[i])
             put_int(extras[i].key, c->extra[i]);
@@ -439,6 +443,16 @@ static void page_rules(Choices *c)
         c->rule[i] = d.option_is_checked(i) != 0;
 }
 
+/* Leo's game rule preference. */
+static void page_leo(Choices *c)
+{
+    Dialog d(0x4000);
+    dialog_begin(d, extras_text("leo.title"), 480);
+    d.add_checkbox_option(extras_text("leo.fix_wonder_start_bonus"), 0, c->fix_wonder_start_bonus);
+    if (d.show_modal(0) == 0)
+        c->fix_wonder_start_bonus = d.option_is_checked(0) != 0;
+}
+
 /* Edit fields: their texts as the game's @CUSTOMSIZE has them (in the text
    arguments).  1 if OK. */
 static int fields(Dialog &d, char (*values)[256], const int *sizes, int n)
@@ -559,7 +573,7 @@ static void offer_restart(const Choices *c)
         message(extras_text("restart.title"), extras_text("restart.failed"));
 }
 
-enum { P_FIXES, P_GRAPHICS, P_SCALE, P_RULES, P_LIMITS, P_INTERFACE, P_COLOURS, P_LANGUAGE };
+enum { P_FIXES, P_GRAPHICS, P_SCALE, P_RULES, P_LIMITS, P_INTERFACE, P_COLOURS, P_LEO, P_LANGUAGE };
 
 void options_dialog(void)
 {
@@ -583,6 +597,7 @@ void options_dialog(void)
             d.add_option(extras_text("options.limits"), P_LIMITS, 0);
             d.add_option(extras_text("options.interface"), P_INTERFACE, 0);
             d.add_option(extras_text("options.colours"), P_COLOURS, 0);
+            d.add_option(extras_text("options.leo"), P_LEO, 0);
             d.add_option(extras_text("options.language"), P_LANGUAGE, 0);
             d.set_default_choice(choice);
             choice = d.show_modal(0);
@@ -620,6 +635,9 @@ void options_dialog(void)
         case P_COLOURS:
             page_colours(&now);
             break;
+        case P_LEO:
+            page_leo(&now);
+            break;
         case P_LANGUAGE:
             if (page_language(&now)) {
                 write_choices(&now, &was);
@@ -627,7 +645,7 @@ void options_dialog(void)
             }
             break;
         }
-        if (choice >= P_RULES && choice <= P_COLOURS) {
+        if (choice >= P_RULES && choice <= P_LEO) {
             /* at once: the additions and the rules read again */
             write_choices(&now, &was);
             extras_load();

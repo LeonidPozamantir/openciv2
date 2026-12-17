@@ -48,6 +48,7 @@ static const KeyItem rule_keys[] = {
     {X_ROTATION, "UnitRotation"}, {X_MASS_MOVE, "MassMove"}, {X_STACK_SENTRY, "StackSentry"},
     {X_RETIREMENT, "RetirementYear"}, {X_POP_LIMIT, "PopulationLimit"},
     {X_GOLD_LIMIT, "GoldLimit"}, {X_MAP_TILES, "MapTilesLimit"},
+    {X_WONDER_START_BONUS, "FixWonderStartBonus"},
 };
 
 /* The limits' values (with their rule on) and their ranges: the most the
