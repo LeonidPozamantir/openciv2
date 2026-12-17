@@ -100,9 +100,10 @@ original keeps it. It is not one of the original's bugs, so it is not in [BUGS.m
 
 ## Screen scale
 
-The game opens in a window, maximized to fill the screen. To play full screen instead, tick Full
-screen in Settings (Graphics and screen), or set `FullScreen=1` in `CIV.INI`; it takes
-effect the next time the game starts.
+The game opens in a window, maximized to fill the screen. Alt+Enter switches between full screen
+and the window (on a Mac also Ctrl+Cmd+F or the window's green button), and the game starts the
+next time as it was left (`FullScreen=` in `CIV.INI`, written when it changes). Full screen has
+the most room: on a 4K screen the window leaves too little for step 4 (below), full screen does not.
 
 On a high-resolution screen the game is drawn larger, in whole steps, so it stays sharp: each
 of the game's pixels becomes 2×2, 3×3 or 4×4 of the screen's. On Windows the step follows the
@@ -110,12 +111,36 @@ display's Scale in Settings > Display, as the original is enlarged there, to the
 step: 100% 1 (the original's look), 150% and 200% 2, 300% 3. Elsewhere it is the step that
 brings the game nearest the original's 1024×768 (in area), leaving it at least 800×560: a
 MacBook Air's window 3 (the game at 980×594), a 4K screen 3 (1280×720), 2560×1440 2
-(1280×720), 1920×1080 1. `Scale=` in `CIV.INI` sets the step instead (0: by the screen's size); it takes
-effect the next time the game starts. The game is never made smaller than 640×480.
+(1280×720), 1920×1080 1. Settings' *Screen scale* chooses the step instead (Automatic, 1, 2, 3 or
+4; `Scale=` in `CIV.INI`, 0 automatic), the step chosen to begin with (with Automatic the one it gives); it
+takes effect the next time the game starts. The game is never made smaller than 640×480: Automatic
+takes a smaller step where a larger one would leave less; a step chosen in Settings is kept, and
+where it leaves less the game is drawn at 640×480 (or wider) and shrunk a little to fit the window,
+a little soft (on a 4K screen, step 4 in a window; full screen has room for it).
 
 Text is drawn with fonts that have the widths of Windows' Times New Roman, Arial and Courier
 New (the Liberation fonts, `data/native/fonts_win.bin`), so it is laid out as the original's on
 Windows.
+
+## Touch screens
+
+On a touch screen (a Windows or Linux laptop's or tablet's; the phones' and tablets' apps) the
+fingers are gestures, not SDL's mouse made from the first one (`src/host/touch.c`, in the
+desktop builds' host `host_sdl.c`), with the browser version's rules for one finger
+([BROWSER.md](BROWSER.md#phones-and-tablets)) and more:
+
+- a tap: the left button's click, given when the finger lifts;
+- a finger moved 10 of the game's pixels or more: a drag with the left button held (a unit's Go
+  To path); other fingers are ignored meanwhile;
+- a finger held half a second without moving: the right button's click;
+- two fingers spread apart: *Zoom In* (the game's key Z) each time their distance grows by a
+  quarter; pinched together: *Zoom Out* (X);
+- two fingers tapped (within half a second, neither spread nor pinched): the right button's
+  click between them;
+- three fingers tapped: the on-screen keyboard shown or hidden, where the system has one (for a
+  city's or a leader's name).
+
+`tests/touch_test.c` (`make test`) checks each gesture's mouse and keys.
 
 ## Settings
 
@@ -130,16 +155,18 @@ what can be chosen, each opening a dialog of its own (OK writes the choices, Can
   `Fix.B<n>=1` or `=0` (its number in BUGS.md), which wins over the tick
   ([BUGS.md](BUGS.md#switching-the-fixes)).  The fixes that change the game's state are off in
   network games whatever is chosen.
-- **Graphics and screen**: *Classic graphics* (the original's pictures, `Graphics=Classic`;
+- **Graphics**: *Classic graphics* (the original's pictures, `Graphics=Classic`;
   unticked, the default: [HD graphics](#hd-graphics), `Graphics=HD`, at the screen's own
   density, the art that comes with OpenCiv2: see [HD-GRAPHICS.md](HD-GRAPHICS.md); where
   `Graphics=` is unset HD graphics, `HD_BY_DEFAULT`'s); [sharp text and interface](#sharp-text-and-interface)
-  (`SharpText=`, on by default); full screen (`FullScreen=`).  The graphics choose the music
+  (`SharpText=`, on by default).  The graphics choose the music
   too: with HD graphics OpenCiv2's own first, with Classic graphics the game folder's
   `Music\TrackNN` first ([NO-INSTALL.md](NO-INSTALL.md#music)).  Where the game folder lacks the
   original's pictures, Classic graphics are unticked with the note "Classic graphics need the
   original Civilization II files"; ticking them then opens a dialog that offers to find those
   files ([below](#classic-graphics-without-the-original-files)).
+- **Screen scale**: Automatic (`Scale=0`, the default) or 1 to 4 of the screen's pixels each
+  way per pixel of the game ([above](#screen-scale)), the step chosen (with Automatic the one it gives) selected to begin with.
 - **Rule changes** and **Limits**: the [rule changes](#rule-changes) and the limits.
 - **Interface additions**: the additions above.
 - **Colours and messages**: the colour correction (`Gamma=`, `Brightness=`, `Contrast=`) and
@@ -216,7 +243,7 @@ buttons, check marks, the scroll bars' arrows, the combo box's arrow, the close 
 its straight lines and edges as many screen pixels wide as the game's pixel is.  The game's own
 pictures (terrain, units, cities, portraits, backgrounds, the icons of its dialogs) stay the
 original bitmaps, enlarged as before.  It is on by default (off with `CIV2_CLASSIC=1`), and
-can be switched in Settings (Graphics and screen) or with `SharpText=1` / `=0` in
+can be switched in Settings (Graphics) or with `SharpText=1` / `=0` in
 `[OpenCiv2]`; `--sharp` (or `--sharp=0`) on the command line, or `CIV2_SHARP=1` / `=0`, wins for
 that run (`--sharp=N`, N from 2 to 4, sets the density, for tests).  Where the screen scale is 1
 (a 1920x1080 screen, or Windows' display scale at 100%) it has nothing to do and changes nothing.  It is drawn by the HD graphics'

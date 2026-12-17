@@ -102,6 +102,19 @@ u32 HOST(usable_size)(Host *h, u32 w, u32 hh)
     PUT32(hh, (u32)b);
     return r;
 }
+u32 HOST(bot_open)(Host *h, u32 command) { (void)h; return (u32)host_bot_open(MEM(command)); }
+u32 HOST(bot_write)(Host *h, u32 text, u32 n) { (void)h; return (u32)host_bot_write(MEM(text), (int)n); }
+u32 HOST(bot_read_line)(Host *h, u32 buf, u32 size, u32 timeout_ms)
+{
+    (void)h;
+    return (u32)host_bot_read_line(MEM(buf), (int)size, (int)timeout_ms);
+}
+void HOST(bot_close)(Host *h) { (void)h; host_bot_close(); }
+u32 HOST(full_screen)(Host *h, u32 set)
+{
+    (void)h;
+    return (u32)host_full_screen((int)set);
+}
 u32 HOST(open_maximized_window)(Host *h, u32 w, u32 hh, u32 scale)
 {
     int32_t a = 0, b = 0;
@@ -237,6 +250,14 @@ u32 HOST(net_tcp_send)(Host *h, u32 s, u32 p, u32 n) { (void)h; return (u32)host
 u32 HOST(net_tcp_recv)(Host *h, u32 s, u32 p, u32 n) { (void)h; return (u32)host_net_tcp_recv((int)s, MEM(p), (int)n); }
 void HOST(net_close)(Host *h, u32 s) { (void)h; host_net_close((int)s); }
 
+#ifdef __ANDROID__
+/* (Android: SDL's Java activity calls SDL_main in libmain.so; the game's data
+   copied out of the APK first, android.c) */
+#include "android.h"
+#define main SDL_main
+int SDL_main(int argc, char **argv);
+#endif
+
 int main(int argc, char **argv)
 {
     static Host host = {&module};
@@ -244,6 +265,10 @@ int main(int argc, char **argv)
     wasm_rt_trap_t trap;
     char cwd[4096], game[4096], *args[2];
     host_save_args(argc, argv);     /* (for host_restart) */
+#ifdef __ANDROID__
+    if (!android_prepare())
+        return 1;
+#endif
     /* the system's language, for Auto (the game's and the set-up's
        texts: src/include/lang.h, host_lang.h) */
     if (!getenv("CIV2_SYSTEM_LANG")) {

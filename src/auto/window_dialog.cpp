@@ -3855,6 +3855,14 @@ u32 Dialog::run_modal(char *out_text,int timeout_secs)
     result_extra = 0;
     return result_id;
   }
+  if (((style_flags & 8) == 0) && (start_dialog(this,out_text) || bot_dialog(this,out_text))) {
+    /* (port) answered without being shown: started with --new or --load,
+       or a bot plays (docs/BOTS.md; not a notice that waits for nothing,
+       style 8, which is shown); marked as shown, so that the dialog's
+       next load clears what this one had (Dialog::init) */
+    style_flags = style_flags | 0x20;
+    return result_id;
+  }
   if (dlg_style.stack_depth != 0x10) {
     if (timeout_secs == 0) {
       dialog_state.timeout_start = timer_ticks();
@@ -4150,6 +4158,7 @@ i32 Dialog::load_text_section(const char *file_name,const char *section,int defa
   if (plat_extras) {
     extras_note_dialog(this,file_name,section);   /* X33 */
   }
+  bot_note_dialog(this,file_name,section);      /* (port) a question's "section" (docs/BOTS.md) */
   /* BF-051 (Peter Johnson's ledger): within its 112 bytes */
   str_copy_max((char *)((void *)(((i8 *)&dialog_text_font_obj_block.dialog_section_name))),(const char *)((void *)section),
                sizeof dialog_text_font_obj_block.dialog_section_name);

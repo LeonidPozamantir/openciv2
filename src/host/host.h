@@ -79,6 +79,20 @@ static inline int host_desktop_scale(int w, int h, int scale)
 int HOST_API(host_display_size)(int32_t *w, int32_t *h);
 /* ... and of its usable area: without the taskbar, dock or menu bar. */
 int HOST_API(host_usable_size)(int32_t *w, int32_t *h);
+/* Full screen or a window (Alt+Enter switches; [OpenCiv2] FullScreen=
+ * remembers it, src/platform/main.c): set 1 full screen, 0 a window, 2 the
+ * other one, -1 as it is.  Returns 1 full screen, 0 a window, -1 where the
+ * host has no such choice (the browser, Android). */
+int HOST_API(host_full_screen)(int set);
+/* A bot's program (host_bot.c, docs/BOTS.md): started from a command line
+ * (the shell's), JSON lines through its standard input and output.  open: 1
+ * if started; write: the bytes written, -1 if it is gone; read_line: one
+ * line without its end into buf (at most size - 1 bytes), its length, -2
+ * none within timeout_ms (-1: as long as it takes), -1 the bot gone. */
+int HOST_API(host_bot_open)(const char *command);
+int HOST_API(host_bot_write)(const char *text, int n);
+int HOST_API(host_bot_read_line)(char *buf, int size, int timeout_ms);
+void HOST_API(host_bot_close)(void);
 /* A window of the system's own kind, where there is one (Windows, macOS):
  * mode 0 as is usual there (Windows: maximized; macOS: the screen below
  * the menu bar), 1 full screen, 2 a window.  The desktop is its size in

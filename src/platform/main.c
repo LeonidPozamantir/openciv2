@@ -123,11 +123,26 @@ void plat_present_now(void)
    (then shrunk to fit).  Not while a popup menu is drawn on the screen
    itself: once it is gone.  In a game the windows are then arranged anew,
    as View > Arrange Windows does (where the game would take the command). */
-static int want_scale, resize_w, resize_h;
+static int want_scale, scale_asked, resize_w, resize_h;
+
+/* Full screen or a window, as Alt+Enter (or macOS' green button) left it:
+   [OpenCiv2] FullScreen= for the next start (not in a replay). */
+static void remember_full_screen(void)
+{
+    int f = host_full_screen(-1);
+    if (f < 0 || f == plat_fullscreen)
+        return;
+    plat_fullscreen = f;
+    if (!plat_replay)
+        WritePrivateProfileStringA("OpenCiv2", "FullScreen", f ? "1" : "0", "CIV.INI");
+}
 
 static void resize_desktop(void)
 {
-    int k = host_desktop_scale(resize_w, resize_h, want_scale), w = resize_w / k, h = resize_h / k, id;
+    /* (a scale asked for in Settings kept, the desktop shrunk to fit if
+       need be: src/host/host_sdl.c, size_desktop) */
+    int k = scale_asked ? scale_asked : host_desktop_scale(resize_w, resize_h, want_scale);
+    int w = resize_w / k, h = resize_h / k, id;
     HWND main_wnd = 0;
     Window *c;
     if (!resize_w || plat_overlay)
@@ -215,6 +230,7 @@ int msg_pump_events(int wait)
         case HOST_EV_RESIZE:
             resize_w = e.x;
             resize_h = e.y;
+            remember_full_screen();
             break;
         }
     }
@@ -288,7 +304,16 @@ int main(int argc, char **argv)
                 setenv("CIV2_HD_ARG", argv[k][4] == '=' ? argv[k] + 5 : "1", 1);
             else if (!strcasecmp(argv[k], "--sharp") || !strncasecmp(argv[k], "--sharp=", 8))
                 setenv("CIV2_SHARP_ARG", argv[k][7] == '=' ? argv[k] + 8 : "1", 1);
-            else
+            else if (!strcasecmp(argv[k], "--new"))
+                setenv("CIV2_START", "new", 1);         /* src/game/start.cpp */
+            else if (!strncasecmp(argv[k], "--load=", 7) || !strncasecmp(argv[k], "--map=", 6)) {
+                char v[1100];
+                if (argv[k][2] == 'm' || argv[k][2] == 'M')
+                    snprintf(v, sizeof v, "map:%s", argv[k] + 6);
+                else
+                    snprintf(v, sizeof v, "load:%s", argv[k] + 7);
+                setenv("CIV2_START", v, 1);
+            } else
                 argv[n++] = argv[k];
         argc = n;
     }
@@ -344,6 +369,7 @@ int main(int argc, char **argv)
         plat_host_frame = !classic;
         plat_lock_panels = !classic;
         plat_fullscreen = fullscreen;
+        scale_asked = !classic && want >= 1 && want <= 4 ? want : 0;
         if (!classic && !scale && (k = host_open_native_window(&dw, &dh, fullscreen ? 1 : 2, want))) {
             screen_w = dw;
             screen_h = dh;
@@ -351,7 +377,7 @@ int main(int argc, char **argv)
             window_open = plat_native_menu = 1;
         } else if (scale) {
             plat_fullscreen = 0;
-        } else if (fullscreen) {
+        } else if (fullscreen && classic) {
             if (host_display_size(&dw, &dh) && dw >= 800 && dh >= 600) {
                 full = k = host_desktop_scale(dw, dh, want);
                 screen_w = dw / k;
@@ -363,6 +389,9 @@ int main(int argc, char **argv)
             screen_h = dh;
             plat_scale = want_scale = k;
             window_open = 1;
+            /* (full screen once the desktop follows the window) */
+            if (fullscreen && host_full_screen(1) < 0)
+                plat_fullscreen = 0;
         }
     }
     if (plat_replay && getenv("CIV2_TEST_FULL") && *getenv("CIV2_TEST_FULL")) {

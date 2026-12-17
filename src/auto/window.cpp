@@ -4770,6 +4770,12 @@ void ModalMenuWindow::run_modal_loop()
   NativeWindow *owner_after;
   NativeWindow *owner2;
   
+  /* (port) a bot playing: a window that waits for the player's click (a
+     report, the Civilopedia, a movie ...) returns at once (docs/BOTS.md) */
+  if (bot_playing()) {
+    modal_running = 0;
+    return;
+  }
   if (modal_wnd.depth != 0xf) {
     modal_running = 1;
     modal_wnd.depth++;

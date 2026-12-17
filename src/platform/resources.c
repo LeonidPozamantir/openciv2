@@ -577,23 +577,50 @@ static HCURSOR system_cursor(int id)
     return cache[k];
 }
 
+/* A program's cursors and icons are shared, as Windows' LoadCursor and
+ * LoadIcon give them: the same one loaded again is the same handle, and
+ * DestroyCursor/DestroyIcon leave it (stock).  The game loads its cursor
+ * each time it changes one (wnd_obj_set_cursor); a new one each time took a
+ * new host cursor each time, until the host had no more and the pointer
+ * stopped changing. */
 static HCURSOR load_cursor_or_icon(HINSTANCE inst, LPCSTR name, int cursor)
 {
-    Cursor *c;
+    static struct Shared { struct Shared *next; Module *m; uintptr_t id; char *name; int cursor; HCURSOR h; } *shared;
+    struct Shared *s;
+    Module *m;
+    Cursor *c = NULL;
     int hx = 0, hy = 0;
     const unsigned char *img;
     if (!inst && IS_INTRESOURCE(name))
         return system_cursor((int)(uintptr_t)name);
-    img = group_image(module_of(inst), name, cursor, &hx, &hy);
-    if (!img && exe_missing(inst) && IS_INTRESOURCE(name) && (c = synth_cursor((int)(uintptr_t)name, cursor)))
-        return obj_new(OBJ_CURSOR, c);
-    if (!img)
+    m = module_of(inst);
+    for (s = shared; s; s = s->next)
+        if (s->m == m && s->cursor == cursor &&
+            (IS_INTRESOURCE(name) ? !s->name && s->id == (uintptr_t)name : s->name && !strcmp(s->name, name)))
+            return s->h;
+    img = group_image(m, name, cursor, &hx, &hy);
+    if (img) {
+        c = calloc(1, sizeof *c);
+        c->image = dib_to_bitmap(img, 1, &c->mask);
+        c->hx = hx;
+        c->hy = hy;
+    }
+    else if (!(exe_missing(inst) && IS_INTRESOURCE(name) && (c = synth_cursor((int)(uintptr_t)name, cursor))))
         return cursor ? system_cursor(32512) : 0;
-    c = calloc(1, sizeof *c);
-    c->image = dib_to_bitmap(img, 1, &c->mask);
-    c->hx = hx;
-    c->hy = hy;
-    return obj_new(OBJ_CURSOR, c);
+    s = calloc(1, sizeof *s);
+    s->m = m;
+    s->cursor = cursor;
+    if (IS_INTRESOURCE(name))
+        s->id = (uintptr_t)name;
+    else {
+        s->name = malloc(strlen(name) + 1);
+        strcpy(s->name, name);
+    }
+    s->h = obj_new(OBJ_CURSOR, c);
+    obj_set_stock(s->h);
+    s->next = shared;
+    shared = s;
+    return s->h;
 }
 
 HCURSOR WINAPI LoadCursorA(HINSTANCE inst, LPCSTR name) { API_TRACE(); return load_cursor_or_icon(inst, name, 1); }

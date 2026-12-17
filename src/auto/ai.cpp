@@ -598,7 +598,7 @@ int __cdecl ai_ship_best_landing_dir(int unit)
           owner_civ = tile_city_owner(x,y);
           if (((-1 < owner_civ) && (owner_civ != civ)) &&
              ((y = tile_unit_owner(x,y), y < 0 &&
-              ((y = diplo_is_hostile(civ,owner_civ), y != 0 && (dir == 8)))))) {
+              ((y = diplo_is_hostile(civ,owner_civ), y != 0 && (ai_fix(49,civ) || (dir == 8))))))) {  /* B49 */
             score += 0xc;
           }
           score++;
@@ -3513,6 +3513,28 @@ static int ai_orders_city_site(AiUnitOrders *o)
   return AI_ORDERS_NEXT;
 }
 
+/* B47: an enemy's unit (at war, or the barbarians') within 3 squares of
+   the city (an OpenCiv2 addition: the original's under_threat, in
+   city_choose_production_defense_need, is never set). */
+int __cdecl ai_city_enemy_near(int city,int civ)
+{
+  int dx, dy, x, y, owner;
+  for (dy = -3; dy <= 3; dy++) {
+    for (dx = -6; dx <= 6; dx++) {
+      if (((dx + dy) & 1) != 0) continue;
+      x = map_wrap_x((int)cities[city].x + dx);
+      y = (int)cities[city].y + dy;
+      if ((map_in_bounds(x,y) == 0) || (map_distance_diag(x,y,cities[city].x,cities[city].y) > 3)) continue;
+      owner = tile_unit_owner(x,y);
+      if ((owner >= 0) && (owner != civ) &&
+          ((owner == 0) || ((civs[civ].treaties[owner] & TREATY_WAR) != 0))) {
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
 /* Part of ai_unit_choose_orders (00538a29): a unit in its own city: how many
    defenders the city needs (by size, walls and danger); a defender stays as
    guard while the city has too few or it is the best one, else it may leave;
@@ -3532,6 +3554,9 @@ static void ai_orders_city_guard(AiUnitOrders *o)
     role_count = unit_stack_count_role(unit,ROLE_DEFEND);
     if (((ai_role == 1) && (1 < role_count)) || (ai_role == 4)) {
       city7 = tile_zoc_unit_adjacent(x2,y3,civ);
+      if ((city7 == 0) && ai_fix(47,(int)civ)) {
+        city7 = ai_city_enemy_near(city2,civ);   /* B47 */
+      }
       if (city7 == 0) {
         divisor = 4;
       }
@@ -3921,15 +3946,15 @@ static void ai_orders_ship_goal_war(AiUnitOrders *o)
     if (((tasks_mask & 1) != 0) || ((tasks_mask & 0x20) == 0)) {
       best_score = 999;
       here_landmass = tile_land_landmass(x2,y3);
-      for (city = (int)(char)units[unit2].counter & 7;
-          (int)city < (int)game.num_cities; city += 8) {
+      for (city = ai_fix(50,(int)civ) ? 0 : (int)(char)units[unit2].counter & 7;   /* B50: every city */
+          (int)city < (int)game.num_cities; city += ai_fix(50,(int)civ) ? 1 : 8) {
         if ((((((cities[city].id != 0) &&
                (civ2 = (uptr)cities[city].owner, civ2 != civ)) &&
               ((*(byte *)&civs[civ].treaties[civ2] & TREATY_ALLIANCE) == 0)) &&
              (((*(byte *)&civs[civ].treaties[civ2] & TREATY_PEACE) == 0 ||
               ((*(byte *)&civs[civ].treaties[civ2] & TREATY_HOSTILE_INTENT) != 0)))
              ) && ((((uint)game.human_players & 1 << (game.civ_by_rank[7] & 0x1f))
-                    == 0 || (game.civ_by_rank[7] == civ)))) &&
+                    == 0 || ((int)game.civ_by_rank[7] == (ai_fix(43,(int)civ) ? (int)civ2 : (int)civ))))) &&  /* B43 */
            (city7 = tile_landmass(cities[city].x,
                                    cities[city].y), here_landmass != city7))
         {
@@ -4125,7 +4150,7 @@ static int ai_orders_transport_unload(AiUnitOrders *o)
       if ((((room_aboard == 0) &&
            (y = tile_city_owner(x,y2), -1 < y)) &&
           (civ2 != civ)) &&
-         (y = diplo_is_hostile(civ,civ2), y != 0)) {
+         (y = diplo_is_hostile(civ,ai_fix(44,(int)civ) ? y : civ2), y != 0)) {  /* B44: the city's owner */
         needs_units = 1;
       }
       if (cond) {
@@ -4913,6 +4938,7 @@ static int ai_orders_move_attack_score(AiUnitOrders *o)
       )))) return AI_ORDERS_CONTINUE;
   if (((*(byte *)&civs[civ].treaties[civ2] & (TREATY_CEASEFIRE | TREATY_PEACE)) == 0) &&
      (((1 << ((byte)civ2 & 0x1f) & (uint)game.human_players) == 0) ||
+      (ai_fix(45,(int)civ) && (civs[civ].treaties[civ2] & TREATY_WAR) != 0) ||  /* B45: at war, no test */
       ((ai_role != 6) &&
        (owner_byte = civs[civ2].reputation, city7 = civ_get_attitude(civ,civ2),
         y = rand_range(0,0x13), 0x32 < (int)((uint)owner_byte * 5 + city7 + y - 10))))) {
@@ -4932,6 +4958,11 @@ static int ai_orders_move_attack_score(AiUnitOrders *o)
           city7 != 0))))))) return AI_ORDERS_CONTINUE;
     attack_value = unit_resolve_attack(unit,dir,0);
     city7 = unit_stack_sum(unit3,0);
+    if (ai_fix(46,(int)civ) &&
+        (tile_city_owner(x,y2) >= 0 || ((byte)tile_improvements(x,y2) & TILE_AIRBASE) == 0x40 ||
+         tile_airbase_owner(x,y2) >= 0)) {
+      city7 = (char)unit_types[units[unit3].type].cost;   /* B46: only the defender dies in a city, a fortress or an airbase */
+    }
     attack_value = ((city7 + 1) * attack_value) /
                (int)(char)unit_types[units[unit].type].cost;
     city7 = tile_city_owner(x,y2);
@@ -6637,6 +6668,20 @@ void __cdecl ai_process_civ_units(void)
   } while( true );
 }
 
+/* B48: a unit in a city of its own that it should not leave to answer an
+   attack at x, y elsewhere: the city has an enemy near (ai_city_enemy_near)
+   or would be left with fewer than two units. */
+static int ai_respond_keeps_unit(int unit,int x,int y)
+{
+  int city = city_at((int)units[unit].x,(int)units[unit].y);
+  if ((city < 0) || (cities[city].owner != units[unit].owner) ||
+      ((units[unit].x == x) && (units[unit].y == y))) {
+    return 0;
+  }
+  return ai_city_enemy_near(city,units[unit].owner) ||
+         unit_stack_sum(unit,2) < 3;
+}
+
 /* 0057febc auto */
 void __cdecl ai_respond_to_attack(int civ,int x,int y)
 
@@ -6666,6 +6711,9 @@ void __cdecl ai_respond_to_attack(int civ,int x,int y)
                                                (int)units[unit].y), result < 7 &&
                    (result = tile_landmass(units[unit].x,units[unit].y),
                    result == target_landmass)))) {
+          if (ai_fix(48,(int)units[unit].owner) && ai_respond_keeps_unit((int)unit,x,y)) {
+            continue;       /* B48: it holds its own city */
+          }
           pathfind.owner_civ = (int)units[unit].owner;
           pathfind.unit_type = (iptr)units[unit].type;
           path_queue.goal_x = x;

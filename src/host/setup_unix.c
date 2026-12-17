@@ -166,6 +166,13 @@ int os_program_files(void)
 /* ---- where the game is ---- */
 
 /* The first of the folders pattern (glob's) names for which is(folder). */
+#if defined(__ANDROID__) && __ANDROID_API__ < 28
+/* (Android before 9 has no glob; the app never looks for an installed game:
+   setup.c, android.c) */
+static int glob(const char *p, int f, void *e, glob_t *g) { (void)p; (void)f; (void)e; g->gl_pathc = 0; return 1; }
+static void globfree(glob_t *g) { (void)g; }
+#endif
+
 static int find(const char *pattern, int (*is)(const char *), char *out, size_t size)
 {
     glob_t g;

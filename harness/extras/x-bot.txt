@@ -1,0 +1,15 @@
+# A bot plays the player's civilization (docs/BOTS.md): tools/bots/example.py
+# on a saved game (Ca_Auto.SAV, as x-citystatus) loaded without the menus
+# (CIV2_START, the command line's --load=), its turns played with the
+# actions and answers it sends; the log has what it did (bot: lines).
+# The new run: a new game (CIV2_START=new, --new), every set-up question
+# taking its default (building the world takes some 150 s of the replay's
+# clock), then the bot's turns from the first.
+# test: CIV2_START=load:Ca_Auto.SAV CIV2_BOT=/work/tools/bots/example.py
+# test new: CIV2_START=new CIV2_BOT=/work/tools/bots/example.py
+wait 30000
+shot 00-start
+wait 200000
+shot 01
+wait 200000
+shot 02

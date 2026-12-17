@@ -98,6 +98,22 @@ void host_win_full_screen(SDL_Window *window)
                  mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
 }
 
+void host_win_windowed(SDL_Window *window)
+{
+    HWND hwnd = hwnd_of(window);
+    if (!hwnd)
+        return;
+    SetWindowLongA(hwnd, GWL_STYLE, GetWindowLongA(hwnd, GWL_STYLE) | WS_CAPTION | WS_THICKFRAME);
+    SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER);
+    ShowWindow(hwnd, SW_MAXIMIZE);
+}
+
+int host_win_is_full_screen(SDL_Window *window)
+{
+    HWND hwnd = hwnd_of(window);
+    return hwnd && !(GetWindowLongA(hwnd, GWL_STYLE) & WS_CAPTION);
+}
+
 int host_menu_syswm_command(const void *msg)
 {
     const SDL_SysWMmsg *m = msg;

@@ -123,6 +123,60 @@ static void limits_load(void)
     map_tiles = clamp_setting(v, 10000, 32767);
 }
 
+int ai_fix(int n, int civ)
+{
+    static int mask = -2;
+    if (!bugfix_state(n))
+        return 0;
+    if (mask == -2) {
+        const char *m = plat_replay ? getenv("CIV2_TEST_AI_FIX_CIVS") : 0;
+        mask = m && *m ? (int)strtol(m, 0, 0) : -1;
+    }
+    return mask == -1 || (civ >= 0 && civ < 8 && (mask >> civ & 1));
+}
+
+int extras_test_autoplay(int civ)
+{
+    static int last_turn = -1, turns = -1, playing;
+    const char *n = getenv("CIV2_TEST_AUTOPLAY");
+    int c, t;
+    if (!plat_replay || !n || !*n || !(game.human_players & 1 << (civ & 31)) || game.multiplayer)
+        return 0;
+    if (turns < 0)
+        turns = atoi(n) > 0 ? atoi(n) : 32000;
+    if (game.turn == last_turn)
+        return playing;
+    last_turn = game.turn;
+    playing = turns-- > 0;
+    autoplay.active = (short)playing;   /* (the pop-ups off) */
+    if (!playing) {
+        plat_log("ai-test end\n");
+        exit(0);            /* (the test's turns played) */
+    }
+    /* turn, the strongest civ, the human players; each civ: cities, their
+       sizes, units, units lost, war (W) or peace (P) with each other civ
+       and its attitude to it */
+    plat_log("ai-test turn %d year %d leader %d humans %02x\n", game.turn, game.year, game.civ_by_rank[7],
+             (unsigned)game.human_players);
+    for (c = 1; c < 8; c++) {
+        char rel[8 * 8] = "", *p = rel;
+        int units = 0, lost = 0;
+        if (!(game.civs_alive & 1 << c))
+            continue;
+        for (t = 0; t < 62; t++) {
+            units += civs[c].units_active[t];
+            lost += civs[c].units_lost[t];
+        }
+        for (t = 1; t < 8; t++)
+            p += sprintf(p, " %c%d", t == c ? '-' : (civs[c].treaties[t] & TREATY_WAR) ? 'W' :
+                         (civs[c].treaties[t] & TREATY_PEACE) ? 'P' : (civs[c].treaties[t] & TREATY_CEASEFIRE) ? 'C' : '.',
+                         civs[c].attitude[t]);
+        plat_log("ai-test civ %d cities %d size %d units %d lost %d rel%s\n", c, civs[c].num_cities,
+                 civs[c].total_city_size, units, lost, rel);
+    }
+    return 1;
+}
+
 void extras_load(void)
 {
     const char *test = getenv("CIV2_TEST_EXTRAS");
@@ -183,7 +237,7 @@ void extras_load(void)
 /* The fixes that can be switched off (the others are in every mode), by
    their numbers in docs/BUGS.md. */
 const unsigned char fixes_switchable[] = {2, 3, 4, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23,
-                                          24, 25, 28, 32, 33, 34, 35, 36, 37, 38, 40, 41, 0};
+                                          24, 25, 28, 32, 33, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 0};
 
 /* plat_fixes: FixBugs= (Settings' "Fix the original game's bugs",
    on by default) for each, unless its own Fix.B<n>= says otherwise.  In a

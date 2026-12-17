@@ -8,11 +8,12 @@
  *   Bug fixes            "Fix the original game's bugs" (docs/BUGS.md:
  *                        FixBugs=, on by default; each fix's own Fix.B<n>=
  *                        in CIV.INI wins over it);
- *   Graphics and screen  "Classic graphics" (the original's pictures;
+ *   Graphics             "Classic graphics" (the original's pictures;
  *                        unticked: HD graphics, docs/HD-GRAPHICS.md; the
  *                        default HD_BY_DEFAULT's, src/platform/options.c),
- *                        sharp text and interface (on by default), full
- *                        screen;
+ *                        sharp text and interface (on by default);
+ *   Screen scale         Automatic or 1 to 4 (full screen is no setting:
+ *                        Alt+Enter, remembered, src/platform/main.c);
  *   Rule changes, Limits (EXTRAS.md "Rule changes");
  *   Interface additions, Colours and messages (the colour correction, the
  *                        messages shown on the map).
@@ -31,8 +32,8 @@
  *
  * OK writes what changed to CIV.INI's [OpenCiv2] section.  The bug fixes,
  * the rule changes and the interface additions take effect at once
- * (fixes_load, extras_load: they are read again); the graphics, full screen
- * and the language when the game starts again, which it then offers to do
+ * (fixes_load, extras_load: they are read again); the graphics, the screen
+ * scale and the language when the game starts again, which it then offers to do
  * (plat_restart: the program started again natively, the page loaded again
  * in the browser).
  *
@@ -87,7 +88,8 @@ static const struct { const char *key; int def; } colours[NCOLOR] = {
 
 typedef struct {
     int fix;                        /* FixBugs=: the original's bugs fixed */
-    int hd, fullscreen;             /* hd: Classic graphics unticked */
+    int hd;                         /* Classic graphics unticked */
+    int scale;                      /* Scale=: pixels per game pixel, 0 by the screen */
     int sharp, sharp_set;           /* sharp text and interface; SharpText= set (else: on) */
     int rule[NRULES], extra[NEXTRAS];
     char limit[NLIMITS][16], colour[NCOLOR][256];
@@ -163,7 +165,9 @@ static void read_choices(Choices *c)
     get("SharpText", v, sizeof v);
     c->sharp_set = v[0] != 0;
     c->sharp = c->sharp_set ? atoi(v) != 0 : 1;
-    c->fullscreen = get_int("FullScreen", 0) != 0;
+    c->scale = get_int("Scale", 0);
+    if (c->scale < 0 || c->scale > 4)
+        c->scale = 0;
     get("Language", c->language, sizeof c->language);
     if (!__strcmpi(c->language, "Auto"))
         c->language[0] = 0;
@@ -198,8 +202,8 @@ static void write_choices(const Choices *c, const Choices *old)
         put("Graphics", c->hd ? "HD" : "Classic");
     if (c->sharp_set && (c->sharp != old->sharp || !old->sharp_set))
         put_int("SharpText", c->sharp);
-    if (c->fullscreen != old->fullscreen)
-        put_int("FullScreen", c->fullscreen);
+    if (c->scale != old->scale)
+        put_int("Scale", c->scale);
     if (strcmp(c->language, old->language))
         put("Language", c->language[0] ? c->language : "Auto");
     for (i = 0; i < NRULES; i++)
@@ -357,19 +361,18 @@ static int find_original(void)
     return r > 0;
 }
 
-/* Graphics and screen: Classic graphics, sharp text and interface, full
-   screen.  1 if changed. */
+/* Graphics: Classic graphics, sharp text and interface.  (Full screen is
+   no setting: Alt+Enter switches it, and the game starts as it was left,
+   src/platform/main.c.)  1 if changed. */
 static int page_graphics(Choices *c)
 {
     char note[200];
-    int browser = plat_restart(0) == 2, result;
+    int result;
     Choices was = *c;
     Dialog d(0x4000);
     dialog_begin(d, extras_text("graphics.title"), 480);
     paragraph(d, extras_text("graphics.classic_note"), 1);
     paragraph(d, extras_text("graphics.sharp_note"), 0);
-    if (!browser)
-        paragraph(d, extras_text("graphics.fullscreen_note"), 0);
     if (plat_graphics_forced())
         paragraph(d, extras_text("graphics.need_original"), 0);
     paragraph(d, extras_text("options.next_start"), 0);
@@ -378,8 +381,6 @@ static int page_graphics(Choices *c)
         paragraph(d, note, 0);
     d.add_checkbox_option(extras_text("graphics.classic"), 0, !c->hd);
     d.add_checkbox_option(extras_text("graphics.sharp"), 1, c->sharp);
-    if (!browser)
-        d.add_checkbox_option(extras_text("graphics.fullscreen"), 2, c->fullscreen);
     result = d.show_modal(0);
     if (result != 0)
         return 0;
@@ -387,8 +388,6 @@ static int page_graphics(Choices *c)
         c->sharp = d.option_is_checked(1) != 0;
         c->sharp_set = 1;
     }
-    if (!browser)
-        c->fullscreen = d.option_is_checked(2) != 0;
     /* (without the original's pictures: Classic graphics once they are
        found; HD graphics until then) */
     if (d.option_is_checked(0) && c->hd && (!plat_graphics_forced() || find_original()))
@@ -396,6 +395,33 @@ static int page_graphics(Choices *c)
     else if (!d.option_is_checked(0))
         c->hd = 1;
     return memcmp(&was, c, sizeof was) != 0;
+}
+
+/* Screen scale: Automatic (Scale=0) or 1 to
+   4 pixels of the screen per pixel of the game (src/platform/main.c), the
+   step chosen to begin with (with Automatic the one it gives: left as it
+   is, Automatic stays).  1 if changed. */
+static int page_scale(Choices *c)
+{
+    static const char *const steps[] = {"scale.auto", "scale.one", "scale.two", "scale.three", "scale.four"};
+    int i, choice, now = plat_scale < 1 ? 1 : plat_scale > 4 ? 4 : plat_scale;
+    Dialog d(0x4000);
+    dialog_begin(d, extras_text("scale.title"), 480);
+    paragraph(d, extras_text("scale.note"), 1);
+    paragraph(d, extras_text("scale.auto_note"), 0);
+    if (plat_restart(0) != 2)
+        paragraph(d, extras_text("scale.fullscreen_note"), 0);
+    paragraph(d, extras_text("options.next_start"), 0);
+    for (i = 0; i < 5; i++)
+        d.add_option(extras_text(steps[i]), i, 0);
+    /* The step chosen; with Automatic the step it gives (left so,
+       Automatic stays) */
+    d.set_default_choice(c->scale ? c->scale : now);
+    choice = d.show_modal(0);
+    if (choice < 0 || choice > 4 || choice == c->scale || (c->scale == 0 && choice == now))
+        return 0;
+    c->scale = choice;
+    return 1;
 }
 
 /* Rule changes. */
@@ -514,7 +540,7 @@ static void offer_restart(const Choices *c)
 {
     int how, choice;
     if (c->hd == at_start.hd && c->sharp == at_start.sharp &&
-        c->fullscreen == at_start.fullscreen && !strcmp(c->language, at_start.language))
+        c->scale == at_start.scale && !strcmp(c->language, at_start.language))
         return;
     how = plat_restart(0);
     if (!how) {
@@ -533,7 +559,7 @@ static void offer_restart(const Choices *c)
         message(extras_text("restart.title"), extras_text("restart.failed"));
 }
 
-enum { P_FIXES, P_GRAPHICS, P_RULES, P_LIMITS, P_INTERFACE, P_COLOURS, P_LANGUAGE };
+enum { P_FIXES, P_GRAPHICS, P_SCALE, P_RULES, P_LIMITS, P_INTERFACE, P_COLOURS, P_LANGUAGE };
 
 void options_dialog(void)
 {
@@ -552,6 +578,7 @@ void options_dialog(void)
             d.add_line(extras_text("options.kept"), -1, -1, -1, 0);
             d.add_option(extras_text("options.fixes"), P_FIXES, 0);
             d.add_option(extras_text("options.graphics"), P_GRAPHICS, 0);
+            d.add_option(extras_text("options.scale"), P_SCALE, 0);
             d.add_option(extras_text("options.rules"), P_RULES, 0);
             d.add_option(extras_text("options.limits"), P_LIMITS, 0);
             d.add_option(extras_text("options.interface"), P_INTERFACE, 0);
@@ -571,6 +598,12 @@ void options_dialog(void)
             break;
         case P_GRAPHICS:
             if (page_graphics(&now)) {
+                write_choices(&now, &was);
+                offer_restart(&now);
+            }
+            break;
+        case P_SCALE:
+            if (page_scale(&now)) {
                 write_choices(&now, &was);
                 offer_restart(&now);
             }

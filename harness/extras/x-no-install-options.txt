@@ -1,7 +1,7 @@
 # Without the original's pictures (docs/NO-INSTALL.md): the game runs with HD
 # graphics, though none is asked for (no CIV2_TEST_HD: the forced HD at the
-# replay's density, 1), and Settings says why: the Graphics and
-# screen page with Classic graphics unticked and the note "Classic graphics
+# replay's density, 1), and Settings says why: the Graphics
+# page with Classic graphics unticked and the note "Classic graphics
 # need the original Civilization II files"; Classic graphics ticked and OK:
 # the dialog that offers to find the original's files (docs/EXTRAS.md
 # "Classic graphics without the original files"); Keep HD graphics: the
@@ -23,11 +23,11 @@ wait 1000
 shot nio-c-fixes
 key Escape
 wait 1000
-key Down                    # Graphics and screen
+key Down                    # Graphics
 key Return
 wait 1000
 shot nio-d-graphics
-click 100 326               # Classic graphics: ticked
+click 100 319               # Classic graphics: ticked
 wait 500
 shot nio-e-graphics-ticked
 key Return                  # OK: the original's files needed
@@ -39,10 +39,10 @@ wait 1000
 shot nio-g-kept
 key Return
 wait 1000
-key Return                  # Graphics and screen again: Classic graphics unticked
+key Return                  # Graphics again: Classic graphics unticked
 wait 1000
 shot nio-h-graphics-again
-click 100 326               # Classic graphics: ticked
+click 100 319               # Classic graphics: ticked
 key Return
 wait 1000
 key Return                  # Find the original files...: not in a test run

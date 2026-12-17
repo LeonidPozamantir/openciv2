@@ -210,6 +210,15 @@ holds a hash of each screenshot's pixels and of the `rand()` trace, `NAME.rand.g
   nothing is written to `CIV.INI` or restarted: `x-options.txt`), and
   `CIV2_TEST_FULL=WxH` shows the whole game window on a WxH desktop (the interface scripts: 640x480)
   instead of the reference desktop of the replays (the rule changes' scripts).
+* Tests of the AI: `CIV2_TEST_AUTOPLAY=N` has the computer play the human's civilization for N
+  turns of a single-player game (`extras_test_autoplay`, `src/game/extras.cpp`; called from
+  `game_play_loop`), the other civilizations still taking it for a human's, so that the AI's
+  rules for human players are played; the pop-ups and the throne room are off, as in the
+  original's autoplay (which only network games have), and the game ends after its N turns.  At
+  each of its turns the log (`hook.log`) has `ai-test` lines: the turn, the strongest
+  civilization, and each civilization's cities, citizens, units, units lost, treaties and
+  attitudes.  Played over the same seeds with a fix off and on (`CIV2_TEST_FIXES=1`,
+  `CIV2_TEST_SETTINGS=Fix.B45=0`), it measures what the fix changes (docs/BUGS.md, B43 to B50).
 * Each run's screenshots (PNG) and logs are in `run/extras-NAME`.  On a failure the suite names
   the screenshots that differ and the first `rand()` call that does, and writes
   `run/report-extras-NAME/index.html`: the differences from the blessed screenshots where this

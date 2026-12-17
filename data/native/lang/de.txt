@@ -36,7 +36,9 @@ Gespeichert in CIV.INI, unter [OpenCiv2].
 @@openciv2.options.fixes
 Fehlerbehebungen
 @@openciv2.options.graphics
-Grafik und Bildschirm
+Grafik
+@@openciv2.options.scale
+Bildschirmskalierung
 @@openciv2.options.rules
 Regel‰nderungen
 @@openciv2.options.limits
@@ -64,21 +66,35 @@ Jede Fehlerbehebung l‰sst sich einzeln in CIV.INI unter [OpenCiv2] ein- oder aus
 @@openciv2.fixes.fix
 Die Fehler des Originalspiels beheben
 @@openciv2.graphics.title
-Grafik und Bildschirm
+Grafik
 @@openciv2.graphics.classic_note
 Klassische Grafik: die Bilder des Originals. Ohne H‰kchen: HD-Grafik, neue Grafiken f¸r die Karte, in der vollen Auflˆsung des Bildschirms.
 @@openciv2.graphics.sharp_note
 Scharfe Schrift und Oberfl‰che: Text, Men¸s und Bedienelemente in der vollen Auflˆsung des Bildschirms (die Bilder vergrˆﬂert).
-@@openciv2.graphics.fullscreen_note
-Vollbild: statt eines Fensters, das den Bildschirm ausf¸llt.
 @@openciv2.graphics.need_original
 Klassische Grafik braucht die Originaldateien von Civilization II: ohne sie ist die HD-Grafik immer eingeschaltet.
 @@openciv2.graphics.classic
 Klassische Grafik
 @@openciv2.graphics.sharp
 Scharfe Schrift und Oberfl‰che
-@@openciv2.graphics.fullscreen
-Vollbild
+@@openciv2.scale.title
+Bildschirmskalierung
+@@openciv2.scale.note
+Auf einem hochauflˆsenden Bildschirm wird das Spiel grˆﬂer gezeichnet und bleibt scharf: jeder seiner Pixel 2x2, 3x3 oder 4x4 Pixel des Bildschirms.
+@@openciv2.scale.auto_note
+Automatisch: unter Windows nach seiner Anzeigeskalierung (Einstellungen > Anzeige), sonst nach der Grˆﬂe des Bildschirms.
+@@openciv2.scale.fullscreen_note
+Im Vollbild ist am meisten Platz: Alt+Eingabe wechselt zwischen Vollbild und Fenster (auf dem Mac auch Ctrl+Cmd+F), und das Spiel startet so, wie es verlassen wurde.
+@@openciv2.scale.auto
+Automatisch
+@@openciv2.scale.one
+1: Originalgrˆﬂe
+@@openciv2.scale.two
+2: doppelt so groﬂ
+@@openciv2.scale.three
+3: dreimal so groﬂ
+@@openciv2.scale.four
+4: viermal so groﬂ
 @@openciv2.locate.title
 Klassische Grafik
 @@openciv2.locate.intro

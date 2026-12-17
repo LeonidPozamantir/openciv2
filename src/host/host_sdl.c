@@ -5,6 +5,7 @@
 #include "host_lang.h"
 #include "host_menu.h"
 #include "box_text.h"
+#include "touch.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +22,7 @@ static int screen_w, screen_h;
 static int follows_window;      /* the desktop follows the window's size (HOST_EV_RESIZE) */
 static Uint64 perf_start;
 static Uint32 menu_event;           /* an SDL user event: a native menu's item chosen */
+static Touch touch;                 /* a touch screen's gestures (touch.h) */
 
 int host_init(int headless)
 {
@@ -32,6 +34,10 @@ int host_init(int headless)
     /* Windows: the display's own pixels, scaled by the game in whole steps
        (host_desktop_scale), not stretched blurred by the system. */
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+    /* A touch screen: its fingers as gestures (touch.h), not SDL's mouse
+       made from the first one; the mouse not made into touches. */
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) < 0) {
         fprintf(stderr, "civ2: SDL: %s\n", SDL_GetError());
         return 0;
@@ -50,12 +56,22 @@ void host_quit(void)
     SDL_Quit();
 }
 
+#ifdef __ANDROID__
+#include "android.h"
+#endif
+
 int host_base_path(char *buf, int size)
 {
+#ifdef __ANDROID__
+    /* (the data copied out of the APK: FILES/data, android.c) */
+    snprintf(buf, (size_t)size, "%s/", android_files_dir());
+    return (int)strlen(buf);
+#else
     char *base = SDL_GetBasePath();
     snprintf(buf, (size_t)size, "%s", base ? base : "");
     SDL_free(base);
     return (int)strlen(buf);
+#endif
 }
 
 static int create_renderer(void)
@@ -124,10 +140,13 @@ static int system_scale(void)
 
 /* Once the window manager is done (maximizing): the desktop in its pixels
    (macOS: its size is in points) over scale (0: Windows' display scale,
-   system_scale; elsewhere host_desktop_scale).  Returns the scale, 0: none. */
+   system_scale; elsewhere host_desktop_scale), at least 640x480.  A scale
+   asked for (CIV.INI's Scale=) is kept where it leaves less: the desktop
+   is then shrunk a little to fit the window (fit_desktop), as asked.
+   Returns the scale, 0: none. */
 static int size_desktop(int32_t *w, int32_t *h, int scale)
 {
-    int cw = 0, ch = 0;
+    int cw = 0, ch = 0, asked = scale;
     if (!create_renderer())
         return 0;
     if (SDL_GetRendererOutputSize(renderer, &cw, &ch) || cw < 640 || ch < 480) {
@@ -136,11 +155,42 @@ static int size_desktop(int32_t *w, int32_t *h, int scale)
     }
     if (scale < 1)
         scale = system_scale();
-    scale = host_desktop_scale(cw, ch, scale);
-    *w = screen_w = cw / scale;
-    *h = screen_h = ch / scale;
+    scale = asked > 0 ? asked : host_desktop_scale(cw, ch, scale);
+    *w = screen_w = cw / scale < 640 ? 640 : cw / scale;
+    *h = screen_h = ch / scale < 480 ? 480 : ch / scale;
     follows_window = 1;
     return make_texture(screen_w, screen_h) ? scale : 0;
+}
+
+int host_full_screen(int set)
+{
+    int now;
+    if (!window)
+        return -1;
+#if defined(_WIN32)
+    now = host_win_is_full_screen(window);
+#elif defined(__APPLE__)
+    now = host_mac_is_full_screen(window);
+#elif defined(__ANDROID__)
+    return -1;
+#else
+    now = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+#endif
+    if (set == 2)
+        set = !now;
+    if (set < 0 || set == now)
+        return now;
+#if defined(_WIN32)
+    if (set)
+        host_win_full_screen(window);
+    else
+        host_win_windowed(window);
+#elif defined(__APPLE__)
+    host_mac_full_screen(window);           /* (AppKit's: it switches) */
+#else
+    SDL_SetWindowFullscreen(window, set ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+#endif
+    return set;
 }
 
 void host_resize_desktop(int w, int h)
@@ -427,6 +477,7 @@ static int vk_of_key(const SDL_Keysym *k)
     case SDLK_COMMA: return VK_OEM_COMMA;
     case SDLK_PERIOD: return VK_OEM_PERIOD;
     case SDLK_SLASH: return VK_OEM_2;
+    case SDLK_AC_BACK: return VK_ESCAPE;    /* (Android's Back) */
     }
     return 0;
 }
@@ -477,6 +528,14 @@ static int convert(const SDL_Event *s, HostEvent *e)
             return 0;
         }
 #endif
+        /* Alt+Enter: full screen or a window (host_full_screen), not the
+           game's (F11 is its Demographics) */
+        if (s->key.keysym.sym == SDLK_RETURN && (s->key.keysym.mod & KMOD_ALT) &&
+            !(s->key.keysym.mod & (KMOD_CTRL | KMOD_GUI))) {
+            if (s->type == SDL_KEYDOWN && !s->key.repeat)
+                host_full_screen(2);
+            return 0;
+        }
         e->vk = vk_of_key(&s->key.keysym);
         if (!e->vk)
             return 0;
@@ -489,13 +548,39 @@ static int convert(const SDL_Event *s, HostEvent *e)
         snprintf(pending_text, sizeof pending_text, "%s", s->text.text);
         pending_at = 0;
         return pending_char(e);
+    case SDL_FINGERDOWN:
+    case SDL_FINGERMOTION:
+    case SDL_FINGERUP: {
+        /* (the renderer gives a finger as a fraction of the desktop's
+           width and height) */
+        float x = s->tfinger.x * (float)screen_w, y = s->tfinger.y * (float)screen_h;
+        if (s->type == SDL_FINGERDOWN)
+            touch_down(&touch, (int64_t)s->tfinger.fingerId, x, y, s->tfinger.timestamp);
+        else if (s->type == SDL_FINGERMOTION)
+            touch_move(&touch, (int64_t)s->tfinger.fingerId, x, y, s->tfinger.timestamp);
+        else
+            touch_up(&touch, (int64_t)s->tfinger.fingerId, x, y, s->tfinger.timestamp);
+        for (; touch.keyboard_toggles > 0; touch.keyboard_toggles--)
+            if (SDL_HasScreenKeyboardSupport()) {
+                /* (a tap of three fingers: the on-screen keyboard) */
+                if (SDL_IsTextInputActive())
+                    SDL_StopTextInput();
+                else
+                    SDL_StartTextInput();
+            }
+        return touch_next(&touch, e);
+    }
     case SDL_MOUSEMOTION:
+        if (s->motion.which == SDL_TOUCH_MOUSEID)
+            return 0;
         e->type = HOST_EV_MOTION;
         e->x = s->motion.x;
         e->y = s->motion.y;
         return 1;
     case SDL_MOUSEBUTTONDOWN:
     case SDL_MOUSEBUTTONUP:
+        if (s->button.which == SDL_TOUCH_MOUSEID)
+            return 0;
         e->type = s->type == SDL_MOUSEBUTTONDOWN ? HOST_EV_BUTTONDOWN : HOST_EV_BUTTONUP;
         e->x = s->button.x;
         e->y = s->button.y;
@@ -563,6 +648,9 @@ int host_poll_event(HostEvent *e)
     SDL_Event s;
     if (pending_text[0] && pending_char(e))
         return 1;
+    touch_tick(&touch, SDL_GetTicks());
+    if (touch_next(&touch, e))
+        return 1;
     while (SDL_PollEvent(&s))
         if (convert(&s, e))
             return 1;
@@ -577,9 +665,17 @@ int host_wait_event(HostEvent *e, int timeout_ms)
         return 1;
     for (;;) {
         int left = timeout_ms < 0 ? -1 : (int)(end - SDL_GetTicks());
+        int press = touch_wait(&touch, SDL_GetTicks());
         if (timeout_ms >= 0 && left <= 0)
             return host_poll_event(e);
-        if (!(timeout_ms < 0 ? SDL_WaitEvent(&s) : SDL_WaitEventTimeout(&s, left)))
+        touch_tick(&touch, SDL_GetTicks());
+        if (touch_next(&touch, e))
+            return 1;
+        if (press >= 0 && (left < 0 || press < left)) {
+            /* (no longer than until a long press is due) */
+            if (!SDL_WaitEventTimeout(&s, press > 0 ? press : 1))
+                continue;
+        } else if (!(left < 0 ? SDL_WaitEvent(&s) : SDL_WaitEventTimeout(&s, left)))
             return 0;
         if (convert(&s, e))
             return 1;

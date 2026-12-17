@@ -115,6 +115,14 @@ void host_mac_full_screen(SDL_Window *window)
     [target fullScreen:nil];
 }
 
+int host_mac_is_full_screen(SDL_Window *window)
+{
+    NSWindow *w;
+    menu_window = window;
+    w = cocoa_window();
+    return w && (w.styleMask & NSWindowStyleMaskFullScreen) != 0;
+}
+
 static NSString *string_of(const char *s)
 {
     /* (the game's text, in its code page: Windows-1252 or the translation's) */

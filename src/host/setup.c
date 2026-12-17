@@ -24,6 +24,9 @@
 #include "setup.h"
 #include "setup_os.h"
 #include "host_lang.h"
+#ifdef __ANDROID__
+#include "android.h"
+#endif
 
 #define DONE_FILE "OpenCiv2-setup.txt"      /* in GameData: written when the set-up is complete */
 #define CABINET_DIR "OpenCiv2-cabinet"      /* in GameData: the cabinet out of a disc image, while unpacked */
@@ -597,6 +600,23 @@ int setup_choose_game(int argc, char **argv, char *game, size_t size)
 #else
             putenv(strdup(kv));
 #endif
+        } else if (same_flag(argv[i], "--new") || !strncmp(argv[i], "--load=", 7) || !strncmp(argv[i], "--LOAD=", 7) ||
+                   !strncmp(argv[i], "--map=", 6) || !strncmp(argv[i], "--MAP=", 6)) {
+            /* the game started without its menus (docs/BOTS.md): --new a
+               new game, --map=FILE one on a premade world, --load=FILE a
+               saved game, as CIV2_START */
+            char kv[SETUP_PATH + 32];
+            if (argv[i][2] == 'n' || argv[i][2] == 'N')
+                snprintf(kv, sizeof kv, "CIV2_START=new");
+            else if (argv[i][2] == 'm' || argv[i][2] == 'M')
+                snprintf(kv, sizeof kv, "CIV2_START=map:%s", argv[i] + 6);
+            else
+                snprintf(kv, sizeof kv, "CIV2_START=load:%s", argv[i] + 7);
+#ifdef _WIN32
+            _putenv(kv);
+#else
+            putenv(strdup(kv));
+#endif
         } else
             argv[n++] = argv[i];
     argc = n;
@@ -610,6 +630,15 @@ int setup_choose_game(int argc, char **argv, char *game, size_t size)
     /* (started from the Finder by an older macOS: its process serial number) */
     if (argc > 1 && !strncmp(argv[1], "-psn_", 5))
         argc = 1;
+#endif
+#ifdef __ANDROID__
+    /* (Android: the app's own GameData, the game without the original's
+       files, as in the browser; android.c) */
+    (void)again; (void)ok; (void)cancelled; (void)music_only; (void)cd_music; (void)done;
+    (void)source; (void)cd; (void)image; (void)text; (void)music; (void)game_data;
+    snprintf(game, size, "%s/GameData", android_files_dir());
+    os_make_dirs(game);
+    return 1;
 #endif
     again = argc > 1 && !strcmp(argv[1], "--setup");
     if (argc > 1 && !again) {

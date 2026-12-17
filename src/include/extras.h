@@ -95,6 +95,49 @@ EXTRAS_C const char *plat_text_codepage_name(void);
 
 /* src/game/extras.cpp */
 EXTRAS_C void extras_load(void);                /* the settings: at start, and as the Settings change them */
+/* Tests of the AI (CIV2_TEST_AUTOPLAY=N, replays only): 1 if civ is a human's
+   whose turn the computer plays, for N turns (src/auto/game.cpp: game_play_loop;
+   the other civs still taking it for a human's; the pop-ups off, as the
+   original's autoplay); at its turn a line of each civ's state in the log */
+EXTRAS_C int extras_test_autoplay(int civ);
+/* src/game/bot.cpp: a program playing the player's civilization
+   (CIV2_BOT=command, docs/BOTS.md).  bot_play_turn: 1 if it played civ's
+   turn (game_play_loop: instead of game_player_move_loop); bot_dialog: 1 if
+   it answered the dialog (Dialog::run_modal); bot_tax_rates: 1 if it is
+   the bot's civ, its rates kept within the government's most
+   (taxrate_dialog_show) */
+EXTRAS_C int bot_play_turn(int civ);
+EXTRAS_C int bot_dialog(struct Dialog *d, char *out_text);
+EXTRAS_C int bot_tax_rates(int civ);
+/* 1 if a bot plays city's civ: the city window not opened for a notice
+   (CityWindow::open, which would wait until it is closed) */
+EXTRAS_C int bot_city_notice(int city);
+/* 1 while a bot plays: the windows a human's turn opens by itself and waits
+   on (the Civilopedia on an advance, a wonder's movie, the throne room)
+   not opened */
+EXTRAS_C int bot_playing(void);
+/* src/game/start.cpp: a game started without its menus (CIV2_START=new or
+   load:FILE, the command line's --new, --load=FILE).  start_main_menu_choice:
+   the main menu's choice (game_main_menu_loop), -1 to show it;
+   start_file_dialog: 1 with the file to load in out (the file dialog);
+   start_dialog: 1 if the dialog took its default (until the game begins) */
+EXTRAS_C int start_main_menu_choice(void);
+EXTRAS_C int start_file_dialog(char *out, int size);
+EXTRAS_C int start_dialog(struct Dialog *d, char *out_text);
+/* 1 in a new game's set-up started with --new (its questions the bot's,
+   if one is wanted: bot_wanted) */
+EXTRAS_C int start_setup(void);
+EXTRAS_C int bot_wanted(void);
+/* the text section a dialog is loaded from (a bot's question's "section") */
+EXTRAS_C void bot_note_dialog(const struct Dialog *d, const char *file, const char *section);
+/* the victory screen's text, for a bot (1: sent; no click awaited) */
+EXTRAS_C int bot_victory(const char *text);
+/* the game over: its score to the bot (1: sent; the score's windows not shown) */
+EXTRAS_C int bot_game_over(int civ, int reason);
+/* An AI fix (B43 to B50) for the decisions of civ: bugfix_state(n), and in a
+   test (CIV2_TEST_AI_FIX_CIVS=mask of civs) only for those civs, so that the
+   fixed and the unfixed AIs play in the same game (docs/DEVELOPMENT.md) */
+EXTRAS_C int ai_fix(int n, int civ);
 /* the bug fixes (docs/BUGS.md): plat_fixes from [OpenCiv2] FixBugs= and
    Fix.B<n>=, where plat_fixes_allowed (src/platform/main.c: not with
    CIV2_CLASSIC=1, in replays but with CIV2_TEST_FIXES, in the unit tests);

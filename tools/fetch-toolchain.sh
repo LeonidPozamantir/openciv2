@@ -5,25 +5,29 @@
 # sources (the set-up's readers of the game's CD) and libogg's and
 # libvorbis's (its encoder of the CD's music).  macOS (Apple silicon),
 # Linux (x86-64, arm64), Windows (x86-64, in an MSYS2 shell).
-#   fetch-toolchain.sh [windows] [sources] [web] [browser]
+#   fetch-toolchain.sh [windows] [sources] [web] [browser] [android]
 # windows: also SDL2's MinGW release, to cross-compile the Windows
 # executable; sources: only the sources (unshield, zlib, libogg, libvorbis;
 # and SDL2's MinGW release with windows).  web: Binaryen (wasm-opt, for the
 # browser version: tools/build_web.py); browser: Node.js and Chrome's
 # headless shell (Linux x86-64), for the browser version's smoke test
-# (src/web/test/smoke.mjs).  With web or browser only those are fetched.
+# (src/web/test/smoke.mjs).  android: the Android app's (tools/build_android.py,
+# Linux x86-64): the NDK, the SDK's build tools and platform, and SDL2's
+# source, in toolchain/android (some 2.5 GB).  With web, browser or android
+# only those are fetched.
 set -e
-mingw=; wasm=1; srcs=1; web=; browser=
+mingw=; wasm=1; srcs=1; web=; browser=; android=
 for a in "$@"; do
     case "$a" in
         windows) mingw=1 ;;
         sources) wasm= ;;
         web) web=1 ;;
         browser) browser=1 ;;
-        *) echo "usage: $0 [windows] [sources] [web] [browser]" >&2; exit 1 ;;
+        android) android=1 ;;
+        *) echo "usage: $0 [windows] [sources] [web] [browser] [android]" >&2; exit 1 ;;
     esac
 done
-if [ -n "$web$browser" ]; then wasm=; srcs=; fi
+if [ -n "$web$browser$android" ]; then wasm=; srcs=; fi
 cd "$(dirname "$0")"
 mkdir -p toolchain && cd toolchain
 os=$(uname -s); arch=$(uname -m)
@@ -79,6 +83,33 @@ if [ -n "$browser" ]; then
         python3 -c "import zipfile,sys; zipfile.ZipFile('chs.zip').extractall('.')" && rm chs.zip
         mv chrome-headless-shell-linux64 chrome-headless-shell && chmod +x chrome-headless-shell/chrome-headless-shell
     fi
+fi
+# The Android app (tools/build_android.py): Google's NDK r27c, build tools
+# 35.0.1 (aapt2, d8, zipalign, apksigner) and platform 34 (android.jar), and
+# SDL2's source (its Java activity, and the library built for each ABI);
+# pinned, checked.
+if [ -n "$android" ]; then
+    [ "$os-$arch" = Linux-x86_64 ] || { echo "android: Linux x86-64 only" >&2; exit 1; }
+    mkdir -p android
+    fetch_android() {   # url sha256 folder-it-makes
+        if [ ! -d "android/$3" ]; then
+            curl -fL# --retry 5 --retry-all-errors --retry-delay 5 "$1" -o android/dl
+            [ "$(sha256sum android/dl | cut -d' ' -f1)" = "$2" ] || { echo "$1: not the expected file" >&2; exit 1; }
+            case "$1" in
+                *.zip) unzip -q android/dl -d android ;;     # (unzip: the NDK's symbolic links and modes kept)
+                *) tar xzf android/dl -C android ;;
+            esac
+            rm android/dl
+        fi
+    }
+    fetch_android https://dl.google.com/android/repository/android-ndk-r27c-linux.zip \
+        59c2f6dc96743b5daf5d1626684640b20a6bd2b1d85b13156b90333741bad5cc android-ndk-r27c
+    fetch_android https://dl.google.com/android/repository/build-tools_r35.0.1_linux.zip \
+        5993499f3229a021b89f87088c57242aeefaa62316bf3d69da7de40bfd5350f1 android-15
+    fetch_android https://dl.google.com/android/repository/platform-34-ext7_r03.zip \
+        16fdb74c55e59ae3ef52def135aec713508467bd56d7dabcd8c9be31fa8b20f3 android-34
+    fetch_android https://github.com/libsdl-org/SDL/releases/download/release-2.30.9/SDL2-2.30.9.tar.gz \
+        24b574f71c87a763f50704bbb630cbe38298d544a1f890f099a4696b1d6beba4 SDL2-2.30.9
 fi
 [ -n "$srcs" ] || { echo "toolchain ready in tools/toolchain"; exit 0; }
 # The set-up's readers of the game's CD (src/host/setup.c): unshield (its

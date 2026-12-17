@@ -4139,6 +4139,9 @@ void PediaWindow::show_topic_modal(int advance_id)
   char *name_text;
   u32 advance_idx;
   
+  if (bot_playing()) {
+    return;  /* (port) a bot plays: no window to wait on (docs/BOTS.md) */
+  }
   if ((pedia_wnd.closed != 0) && (net.map_redraw_busy == 0)) {
     advance_idx = 0;
     while (((int)advance_idx < (int)pedia_advance_count &&

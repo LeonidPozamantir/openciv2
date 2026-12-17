@@ -35,7 +35,7 @@ units, moving a stack's units of a type together, higher limits for gold, popula
 map ...). Settings, the last choice of the game's main menu, lets you choose: the bug
 fixes (on by default; each one can be switched in `CIV.INI` too), HD graphics (the default) or
 Classic graphics (the original's pictures), sharp text and interface on high-resolution screens (on
-by default), full screen, the rule changes and the interface additions, kept in `CIV.INI`
+by default), the screen's scale, the rule changes and the interface additions, kept in `CIV.INI`
 ([EXTRAS.md](docs/EXTRAS.md#settings)).
 
 OpenCiv2's own texts (its options, dialogs and set-up) can be translated: English, German,
@@ -50,7 +50,7 @@ The game opens in a window filling the screen. To play full screen, see [EXTRAS.
 By default the map is drawn with new high-resolution art
 (Peter Johnson's art pack in [openciv2-assets](https://github.com/openciv2/openciv2-assets), which comes with OpenCiv2's
 releases; [HD-GRAPHICS.md](docs/HD-GRAPHICS.md), a prototype). For the original's pictures,
-tick Classic graphics in Settings (Graphics and screen), or start it with `--hd=0`.
+tick Classic graphics in Settings (Graphics), or start it with `--hd=0`.
 
 ### Multiplayer
 
@@ -59,6 +59,14 @@ Hot seat on one computer, and network games on a local network or over the Inter
 OpenCiv2 on any system with the original game, and either one can host. Network games are
 TCP/IP only (the original's IPX/SPX and Dial-Up Networking, of Windows 95's day, are not
 offered), and use TCP port 4993, and UDP port 4994 to find games on a local network.
+
+### Bots
+
+A program of your own can play your civilization: each turn it gets what your civilization knows
+and answers with the moves and orders a human gives, and it answers the game's questions
+(`CIV2_BOT="python3 tools/bots/example.py"`; [BOTS.md](docs/BOTS.md)). `--new`, `--map=FILE` (a
+premade world, as `EARTHSM.MP`) and `--load=FILE` start a game without the menus, for a bot or for
+you.
 
 ## Build and run
 
