@@ -250,7 +250,8 @@ def exe(cross_windows=False):
     with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('JOBS', '2'))) as ex:
         objs = list(ex.map(compile_one, jobs))
     out = os.path.join(ROOT, 'build', 'OpenCiv2' + ('.exe' if windows else ''))
-    # (Windows: the C runtime's threads library linked in, so only SDL2.dll is needed beside the program)
+    # (Windows: the C runtime's threads library linked in; the MSYS2 UCRT64
+    # SDL2 compatibility package also needs SDL3 and its iconv DLL beside it.)
     libs = ['-lm', '-static-libgcc', '-Wl,-Bstatic', '-lpthread', '-Wl,-Bdynamic'] if windows else ['-lm', '-lpthread']
     if windows:
         objs.append(windows_resources(cc, obj))
@@ -259,7 +260,14 @@ def exe(cross_windows=False):
         libs += ['-framework', 'Cocoa', '-framework', 'IOKit', '-framework', 'UniformTypeIdentifiers']   # (IOKit: the CD's ioctls, setup_unix.c)
     run([cc, '-o', out] + cflags + os.environ.get('LDFLAGS', '').split() + objs + sdl_libs + libs)
     if sdl_dll and os.path.exists(sdl_dll):
-        shutil.copy(sdl_dll, os.path.join(ROOT, 'build'))      # the game runs with SDL2.dll beside it
+        out_dir = os.path.join(ROOT, 'build')
+        shutil.copy(sdl_dll, out_dir)
+        # MSYS2's sdl2-compat SDL2.dll loads SDL3 dynamically; that build of
+        # SDL3 imports libiconv-2.dll.  Native SDL2 packages have neither.
+        for name in ('SDL3.dll', 'libiconv-2.dll'):
+            dependency = os.path.join(os.path.dirname(sdl_dll), name)
+            if os.path.exists(dependency):
+                shutil.copy(dependency, out_dir)
     print('built %s' % os.path.relpath(out, ROOT))
 
 
