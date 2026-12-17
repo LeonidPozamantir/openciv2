@@ -109,9 +109,15 @@ What to install first:
 
 - **macOS:** `xcode-select --install` (compiler and make) and `brew install sdl2`.
 - **Linux:** a C compiler, make, Python 3 and `libsdl2-dev` from the package manager.
-- **Windows:** in an [MSYS2](https://www.msys2.org) **UCRT64** shell, `pacman -S git make python
-  mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-SDL2`, then `make` and `make run` there as
-  above (the game is looked for in `%USERPROFILE%\Civ2`). MSYS2's own `python`, not
+- **Windows:** in an [MSYS2](https://www.msys2.org) **UCRT64** shell:
+  ```sh
+  pacman -S git make python mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-wabt
+  export PATH="/ucrt64/bin:$PATH"
+  export WABT=/ucrt64
+  make
+  make run
+  ```
+  The game is looked for in `%USERPROFILE%\Civ2`. Use MSYS2's own `python`, not
   `mingw-w64-ucrt-x86_64-python`: the build runs `sdl2-config`, a shell script, which a Windows
   Python cannot start. Outside MSYS2, play with `tools\run-civ2.bat [GAMEDIR]` from a Command
   Prompt or by double-clicking it.

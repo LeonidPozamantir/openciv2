@@ -78,9 +78,37 @@ def to_c():
     text = open(impl).read()
     old = '(LIKELY((x) < table.size && table.data[x].func &&      \\\n          func_types_eq(ft, table.data[x].func_type)) || \\\n'
     new = '(LIKELY((x) < table.size && table.data[x].func) ||      \\\n'
-    if old not in text:
-        sys.exit('wasm2c output: CHECK_CALL_INDIRECT not found as expected')
-    open(impl, 'w').write(text.replace(old, new))
+    if old in text:
+        # WABT 1.0.41 checks that the indirect call's function type matches.
+        text = text.replace(old, new)
+    else:
+        # WABT 1.0.42 moved the same check into a SHA-256 slow path. Keep its
+        # bounds/null checks but skip the type comparison, as above.
+        start = text.find('W2C_COLD_FUNC static bool func_types_eq_slowpath(')
+        end = text.find('\n#define CHECK_CALL_INDIRECT', start)
+        macro = ('#define CHECK_CALL_INDIRECT(table, ft, x)                       \\\n'
+                 '  (LIKELY((x) < table.size && ft == table.data[x].func_type) || \\\n'
+                 '   func_types_eq_slowpath(&(table), ft, x))')
+        if start < 0 or end < 0 or macro not in text:
+            sys.exit('wasm2c output: CHECK_CALL_INDIRECT not found as expected')
+        helper = '''W2C_COLD_FUNC static bool func_types_eq_slowpath(
+    const wasm_rt_funcref_table_t* table,
+    const wasm_rt_func_type_t expected_type,
+    uint32_t index) {
+  (void)expected_type;
+  if (index >= table->size || !table->data[index].func) {
+    TRAP(CALL_INDIRECT);
+    return false;
+  }
+  return true;
+}'''
+        text = text[:start] + helper + text[end:]
+        text = text.replace(
+            macro,
+            '#define CHECK_CALL_INDIRECT(table, ft, x)                       \\\n'
+            '  (LIKELY((x) < table.size && table.data[x].func) ||      \\\n'
+            '   func_types_eq_slowpath(&(table), ft, x))')
+    open(impl, 'w').write(text)
     # the runtime wasm2c's output needs, so the directory is self-contained
     rt = os.path.join(paths.WABT, 'share', 'wabt', 'wasm2c')
     inc = os.path.join(paths.WABT, 'include')
