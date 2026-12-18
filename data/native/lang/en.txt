@@ -130,6 +130,8 @@ Leo
 Fix wonder start bonus
 @@openciv2.leo.fix_wonder_buy_rate
 Fix wonder buy rate
+@@openciv2.leo.ai_improvement_upkeep
+AI improvement upkeep
 @@openciv2.limits.title
 Limits
 @@openciv2.limits.intro

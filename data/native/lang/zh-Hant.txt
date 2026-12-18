@@ -49,6 +49,8 @@ utf-8
 介面新增功能
 @@openciv2.options.colours
 色彩與訊息
+@@openciv2.options.leo
+Leo
 @@openciv2.options.language
 語言
 @@openciv2.options.next_start
@@ -123,6 +125,14 @@ Shift+右鍵移動同類單位
 堆疊中的單位輪流行動
 @@openciv2.rule.StackSentry
 U 讓整個堆疊警戒
+@@openciv2.leo.title
+Leo
+@@openciv2.leo.fix_wonder_start_bonus
+修正奇觀開建加成
+@@openciv2.leo.fix_wonder_buy_rate
+修正奇觀購買比率
+@@openciv2.leo.ai_improvement_upkeep
+電腦玩家建築維護費
 @@openciv2.limits.title
 上限
 @@openciv2.limits.intro

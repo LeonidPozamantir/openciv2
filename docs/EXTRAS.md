@@ -172,7 +172,9 @@ what can be chosen, each opening a dialog of its own (OK writes the choices, Can
   when it starts a wonder, which otherwise make buying that wonder cheaper. *Fix wonder buy rate*
   (`FixWonderBuyRate=`, off by default) makes each four gold the AI spends on a wonder add one shield,
   rounding its spending down to a multiple of four and removing the purchase refund. Like other rule changes,
-  both are off in network games.
+  both are off in network games. *AI improvement upkeep* (`AIImprovementUpkeep=`, off by default)
+  makes AI civilizations pay city improvement maintenance using the same rules as humans. Barbarians
+  remain exempt. This option is also off in network games.
 - **Interface additions**: the additions above.
 - **Colours and messages**: the colour correction (`Gamma=`, `Brightness=`, `Contrast=`) and
   the messages shown on the map (`SuppressList=`).

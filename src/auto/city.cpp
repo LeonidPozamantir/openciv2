@@ -4207,6 +4207,13 @@ void __cdecl city_add_terraform_goals(int city)
   return;
 }
 
+/* The original charges humans for improvements. Barbarians remain exempt. */
+static int city_should_pay_improvement_upkeep(int civ)
+{
+  return ((uint)game.human_players & (1u << (civ & 0x1f))) != 0 ||
+         (civ != 0 && extra_rule(X_AI_IMPROVEMENT_UPKEEP));
+}
+
 /* 004f0a9c auto */
 int __cdecl city_process_turn(uptr city)
 
@@ -4334,6 +4341,8 @@ int __cdecl city_process_turn(uptr city)
     city_add_science(city);
     if ((1 << (civ2 & 0x1f) & (uint)game.human_players) != 0) {
       city_process_pollution(city);
+    }
+    if (city_should_pay_improvement_upkeep(civ)) {
       city_pay_improvement_upkeep(city);
     }
     city_add_terraform_goals(city);

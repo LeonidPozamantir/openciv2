@@ -48,6 +48,8 @@ Limites
 Interfaciei additamenta
 @@openciv2.options.colours
 Colores et nuntii
+@@openciv2.options.leo
+Leo
 @@openciv2.options.language
 Lingua
 @@openciv2.options.next_start
@@ -122,6 +124,14 @@ Operarii opus suum tradunt
 Unitates acervi per vices
 @@openciv2.rule.StackSentry
 U acervum in excubiis ponit
+@@openciv2.leo.title
+Leo
+@@openciv2.leo.fix_wonder_start_bonus
+Praemium initii miraculorum corrigere
+@@openciv2.leo.fix_wonder_buy_rate
+Rationem emendi miracula corrigere
+@@openciv2.leo.ai_improvement_upkeep
+Cura aedificiorum a computatro rectorum
 @@openciv2.limits.title
 Limites
 @@openciv2.limits.intro

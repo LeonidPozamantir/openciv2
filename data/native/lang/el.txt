@@ -50,6 +50,8 @@ utf-8
 Προσθήκες περιβάλλοντος
 @@openciv2.options.colours
 Χρώματα και μηνύματα
+@@openciv2.options.leo
+Leo
 @@openciv2.options.language
 Γλώσσα
 @@openciv2.options.next_start
@@ -124,6 +126,14 @@ Shift+δεξί κλικ μετακινεί τον τύπο
 Μονάδες στοίβας εκ περιτροπής
 @@openciv2.rule.StackSentry
 U: επιφυλακή όλης της στοίβας
+@@openciv2.leo.title
+Leo
+@@openciv2.leo.fix_wonder_start_bonus
+Διόρθωση αρχικού μπόνους θαυμάτων
+@@openciv2.leo.fix_wonder_buy_rate
+Διόρθωση ρυθμού αγοράς θαυμάτων
+@@openciv2.leo.ai_improvement_upkeep
+Συντήρηση κτιρίων της ΤΝ
 @@openciv2.limits.title
 Όρια
 @@openciv2.limits.intro

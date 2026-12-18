@@ -53,6 +53,8 @@ Limoj
 Interfacaj aldonoj
 @@openciv2.options.colours
 Koloroj kaj mesaøoj
+@@openciv2.options.leo
+Leo
 @@openciv2.options.language
 Lingvo
 @@openciv2.options.next_start
@@ -127,6 +129,14 @@ Laboristoj transdonas sian laboron
 Unuoj de stako laývice
 @@openciv2.rule.StackSentry
 U gardostarigas la stakon
+@@openciv2.leo.title
+Leo
+@@openciv2.leo.fix_wonder_start_bonus
+Korekti komencan gratifikon de mirinda¼oj
+@@openciv2.leo.fix_wonder_buy_rate
+Korekti aæetrapidon de mirinda¼oj
+@@openciv2.leo.ai_improvement_upkeep
+Konstrua¼a prizorgado de komputilo
 @@openciv2.limits.title
 Limoj
 @@openciv2.limits.intro
