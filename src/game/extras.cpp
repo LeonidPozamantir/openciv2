@@ -49,6 +49,7 @@ static const KeyItem rule_keys[] = {
     {X_RETIREMENT, "RetirementYear"}, {X_POP_LIMIT, "PopulationLimit"},
     {X_GOLD_LIMIT, "GoldLimit"}, {X_MAP_TILES, "MapTilesLimit"},
     {X_WONDER_START_BONUS, "FixWonderStartBonus"},
+    {X_WONDER_BUY_RATE, "FixWonderBuyRate"},
 };
 
 /* The limits' values (with their rule on) and their ranges: the most the

@@ -128,6 +128,8 @@ U sentries the stack
 Leo
 @@openciv2.leo.fix_wonder_start_bonus
 Fix wonder start bonus
+@@openciv2.leo.fix_wonder_buy_rate
+Fix wonder buy rate
 @@openciv2.limits.title
 Limits
 @@openciv2.limits.intro

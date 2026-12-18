@@ -169,8 +169,10 @@ what can be chosen, each opening a dialog of its own (OK writes the choices, Can
   way per pixel of the game ([above](#screen-scale)), the step chosen (with Automatic the one it gives) selected to begin with.
 - **Rule changes** and **Limits**: the [rule changes](#rule-changes) and the limits.
 - **Leo**: *Fix wonder start bonus* (`FixWonderStartBonus=`, off by default) removes the AI's free shields
-  when it starts a wonder, which otherwise make buying that wonder cheaper. Like other rule changes,
-  it is off in network games.
+  when it starts a wonder, which otherwise make buying that wonder cheaper. *Fix wonder buy rate*
+  (`FixWonderBuyRate=`, off by default) makes each four gold the AI spends on a wonder add one shield,
+  rounding its spending down to a multiple of four and removing the purchase refund. Like other rule changes,
+  both are off in network games.
 - **Interface additions**: the additions above.
 - **Colours and messages**: the colour correction (`Gamma=`, `Brightness=`, `Contrast=`) and
   the messages shown on the map (`SuppressList=`).

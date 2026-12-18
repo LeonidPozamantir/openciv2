@@ -2898,6 +2898,7 @@ static void city_process_production_ai_buy(uptr city,uptr civ,int net_shields)
   int gold_spent;
   iptr improvement;
   iptr group;
+  int wonder_buy_rate;
 
   if (((cities[city].flags & CITYF_DEFENDER_LOST) != 0) ||
      (result = tile_unit_owner((int)cities[city].x,(int)cities[city].y), result < 0)) {
@@ -2915,6 +2916,7 @@ static void city_process_production_ai_buy(uptr city,uptr civ,int net_shields)
   else {
     improvement = 0;
   }
+  wonder_buy_rate = improvement >= IMP_FIRST_WONDER && extra_rule(X_WONDER_BUY_RATE);
   if (improvement == IMP_NOTHING) {
     cost_byte = unit_types[cities[city].building].cost;
   }
@@ -2984,19 +2986,29 @@ static void city_process_production_ai_buy(uptr city,uptr civ,int net_shields)
   if (2000 < civs[civ].gold) {
     gold_spent += (civs[civ].gold >> 9);
   }
-  gold_spent = int_clamp(0,gold_spent,cost2 - cities[city].shield_box);
-  cities[city].shield_box += (short)gold_spent;
-  refund = ((int)((uint)game.difficulty * gold_spent) / 10) /
-             (int)(8 - (uint)game.power_rank[game.best_human_rank]);
-  if (civs[game.worst_human_rank].gold < civs[civ].gold) {
-    if (999 < civs[civ].gold) {
-      refund = refund / 2;
-    }
-    if (1999 < civs[civ].gold) {
-      refund = 0;
-    }
+  if (wonder_buy_rate) {
+    int shields_left = cost2 - cities[city].shield_box;
+    /* Four gold buy one shield; keep the purchase within the wonder's cost. */
+    gold_spent = shields_left > 0 ? int_clamp(0,gold_spent,shields_left * 4) : 0;
+    gold_spent -= gold_spent % 4;
+    cities[city].shield_box += (short)(gold_spent / 4);
+    civs[civ].gold -= gold_spent;
   }
-  civs[civ].gold -= (gold_spent - refund);
+  else {
+    gold_spent = int_clamp(0,gold_spent,cost2 - cities[city].shield_box);
+    cities[city].shield_box += (short)gold_spent;
+    refund = ((int)((uint)game.difficulty * gold_spent) / 10) /
+               (int)(8 - (uint)game.power_rank[game.best_human_rank]);
+    if (civs[game.worst_human_rank].gold < civs[civ].gold) {
+      if (999 < civs[civ].gold) {
+        refund = refund / 2;
+      }
+      if (1999 < civs[civ].gold) {
+        refund = 0;
+      }
+    }
+    civs[civ].gold -= (gold_spent - refund);
+  }
   city_process_production_almost_wonder(city,civ);
 }
 

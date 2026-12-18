@@ -67,6 +67,7 @@ enum {
     X_GOLD_LIMIT = 52,      /* GoldLimit= (the original's 30000) */
     X_MAP_TILES = 53,       /* MapTilesLimit= (a custom map's tiles; the original's 10000) */
     X_WONDER_START_BONUS = 54, /* FixWonderStartBonus: no AI shield bonus on starting a wonder */
+    X_WONDER_BUY_RATE = 55,    /* FixWonderBuyRate: AI gold buys 1/4 as many wonder shields */
     X_COUNT = 64
 };
 
