@@ -176,6 +176,10 @@ what can be chosen, each opening a dialog of its own (OK writes the choices, Can
   *AI improvement upkeep* (`AIImprovementUpkeep=`, off by default)
   makes AI civilizations pay city improvement maintenance using the same rules as humans. Barbarians
   remain exempt. This option is also off in network games.
+  *Independent research cost* (`IndependentResearchCost=`, off by default) removes the research
+  cost adjustment based on `civs[game.best_human_rank]` for both humans and the AI.
+  Each civilization's own advances and the turn still affect its cost. This option is also off in
+  network games.
 - **Interface additions**: the additions above.
 - **Colours and messages**: the colour correction (`Gamma=`, `Brightness=`, `Contrast=`) and
   the messages shown on the map (`SuppressList=`).

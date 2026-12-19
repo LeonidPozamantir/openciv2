@@ -6086,20 +6086,23 @@ int __cdecl civ_research_cost(int civ)
     multiplier = multiplier * 2 + 6;
   }
   if (((game.game_flags & GAME_SCENARIO) == 0) || (scenario.year_increment == 0)) {
-    if (tech_count < (uint)civs[game.best_human_rank].num_advances + (uint)civs[game.best_human_rank].research_cost_advances) {
-      if (game.difficulty != DIFF_CHIEFTAIN) {
-        multiplier--;
+    /* The original comparison uses civs[game.best_human_rank] as its reference. */
+    if (!extra_rule(X_INDEPENDENT_RESEARCH_COST)) {
+      if (tech_count < (uint)civs[game.best_human_rank].num_advances + (uint)civs[game.best_human_rank].research_cost_advances) {
+        if (game.difficulty != DIFF_CHIEFTAIN) {
+          multiplier--;
+        }
+        if (((game.difficulty == DIFF_DEITY) &&
+            (tech_count + 4 < (uint)civs[game.best_human_rank].num_advances + (uint)civs[game.best_human_rank].research_cost_advances
+            )) && (0x96 < game.turn)) {
+          multiplier--;
+        }
       }
-      if (((game.difficulty == DIFF_DEITY) &&
-          (tech_count + 4 < (uint)civs[game.best_human_rank].num_advances + (uint)civs[game.best_human_rank].research_cost_advances
-          )) && (0x96 < game.turn)) {
-        multiplier--;
+      else {
+        multiplier = multiplier +
+                   (int)(tech_count - ((uint)civs[game.best_human_rank].num_advances +
+                                 (uint)civs[game.best_human_rank].research_cost_advances)) / 3;
       }
-    }
-    else {
-      multiplier = multiplier +
-                 (int)(tech_count - ((uint)civs[game.best_human_rank].num_advances +
-                               (uint)civs[game.best_human_rank].research_cost_advances)) / 3;
     }
     turn_penalty = 0;
     if (0x13 < tech_count) {

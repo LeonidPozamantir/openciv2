@@ -17,7 +17,8 @@
  *   Rule changes, Limits (EXTRAS.md "Rule changes");
  *   Leo             "Fix wonder start bonus" (the AI's wonder-start shields),
  *                   "Fix AI buy rate" (the AI's gold and shields when buying production),
- *                   "AI improvement upkeep" (the AI pays for city improvements);
+ *                   "AI improvement upkeep" (the AI pays for city improvements),
+ *                   "Independent research cost" (no comparison with other civilizations' advances);
  *   Interface additions, Colours and messages (the colour correction, the
  *                        messages shown on the map).
  *   Language             of OpenCiv2's own texts (src/include/lang.h,
@@ -95,6 +96,7 @@ typedef struct {
     int scale;                      /* Scale=: pixels per game pixel, 0 by the screen */
     int sharp, sharp_set;           /* sharp text and interface; SharpText= set (else: on) */
     int rule[NRULES], extra[NEXTRAS], fix_wonder_start_bonus, fix_ai_buy_rate, ai_improvement_upkeep;
+    int independent_research_cost;
     char limit[NLIMITS][16], colour[NCOLOR][256];
     char language[16];              /* Language=: a code, "" (or Auto) the system's */
 } Choices;
@@ -179,6 +181,7 @@ static void read_choices(Choices *c)
     c->fix_wonder_start_bonus = get_int("FixWonderStartBonus", 0) != 0;
     c->fix_ai_buy_rate = get_int("FixAIBuyRate", 0) != 0;
     c->ai_improvement_upkeep = get_int("AIImprovementUpkeep", 0) != 0;
+    c->independent_research_cost = get_int("IndependentResearchCost", 0) != 0;
     for (i = 0; i < NEXTRAS; i++)
         c->extra[i] = get_int(extras[i].key, strcmp(extras[i].key, "HotkeyUnderlines") != 0) != 0;
     /* the limits in force: the original's while off (0 or none) */
@@ -221,6 +224,8 @@ static void write_choices(const Choices *c, const Choices *old)
         put_int("FixAIBuyRate", c->fix_ai_buy_rate);
     if (c->ai_improvement_upkeep != old->ai_improvement_upkeep)
         put_int("AIImprovementUpkeep", c->ai_improvement_upkeep);
+    if (c->independent_research_cost != old->independent_research_cost)
+        put_int("IndependentResearchCost", c->independent_research_cost);
     for (i = 0; i < NEXTRAS; i++)
         if (c->extra[i] != old->extra[i])
             put_int(extras[i].key, c->extra[i]);
@@ -459,10 +464,12 @@ static void page_leo(Choices *c)
     d.add_checkbox_option(extras_text("leo.fix_wonder_start_bonus"), 0, c->fix_wonder_start_bonus);
     d.add_checkbox_option(extras_text("leo.fix_ai_buy_rate"), 1, c->fix_ai_buy_rate);
     d.add_checkbox_option(extras_text("leo.ai_improvement_upkeep"), 2, c->ai_improvement_upkeep);
+    d.add_checkbox_option(extras_text("leo.independent_research_cost"), 3, c->independent_research_cost);
     if (d.show_modal(0) == 0) {
         c->fix_wonder_start_bonus = d.option_is_checked(0) != 0;
         c->fix_ai_buy_rate = d.option_is_checked(1) != 0;
         c->ai_improvement_upkeep = d.option_is_checked(2) != 0;
+        c->independent_research_cost = d.option_is_checked(3) != 0;
     }
 }
 

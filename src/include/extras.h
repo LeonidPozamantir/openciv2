@@ -69,6 +69,7 @@ enum {
     X_WONDER_START_BONUS = 54, /* FixWonderStartBonus: no AI shield bonus on starting a wonder */
     X_AI_BUY_RATE = 55,        /* FixAIBuyRate: AI pays for shields when buying production */
     X_AI_IMPROVEMENT_UPKEEP = 56, /* AIImprovementUpkeep: AI pays for city improvements */
+    X_INDEPENDENT_RESEARCH_COST = 57, /* IndependentResearchCost: no comparison with civs[game.best_human_rank] */
     X_COUNT = 64
 };
 

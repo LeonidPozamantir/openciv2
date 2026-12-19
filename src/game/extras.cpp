@@ -51,6 +51,7 @@ static const KeyItem rule_keys[] = {
     {X_WONDER_START_BONUS, "FixWonderStartBonus"},
     {X_AI_BUY_RATE, "FixAIBuyRate"},
     {X_AI_IMPROVEMENT_UPKEEP, "AIImprovementUpkeep"},
+    {X_INDEPENDENT_RESEARCH_COST, "IndependentResearchCost"},
 };
 
 /* The limits' values (with their rule on) and their ranges: the most the
