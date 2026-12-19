@@ -2898,7 +2898,7 @@ static void city_process_production_ai_buy(uptr city,uptr civ,int net_shields)
   int gold_spent;
   iptr improvement;
   iptr group;
-  int wonder_buy_rate;
+  int gold_per_shield;
 
   if (((cities[city].flags & CITYF_DEFENDER_LOST) != 0) ||
      (result = tile_unit_owner((int)cities[city].x,(int)cities[city].y), result < 0)) {
@@ -2916,7 +2916,7 @@ static void city_process_production_ai_buy(uptr city,uptr civ,int net_shields)
   else {
     improvement = 0;
   }
-  wonder_buy_rate = improvement >= IMP_FIRST_WONDER && extra_rule(X_WONDER_BUY_RATE);
+  gold_per_shield = extra_rule(X_AI_BUY_RATE) ? (improvement >= IMP_FIRST_WONDER ? 4 : 2) : 1;
   if (improvement == IMP_NOTHING) {
     cost_byte = unit_types[cities[city].building].cost;
   }
@@ -2986,12 +2986,12 @@ static void city_process_production_ai_buy(uptr city,uptr civ,int net_shields)
   if (2000 < civs[civ].gold) {
     gold_spent += (civs[civ].gold >> 9);
   }
-  if (wonder_buy_rate) {
+  if (gold_per_shield > 1) {
     int shields_left = cost2 - cities[city].shield_box;
-    /* Four gold buy one shield; keep the purchase within the wonder's cost. */
-    gold_spent = shields_left > 0 ? int_clamp(0,gold_spent,shields_left * 4) : 0;
-    gold_spent -= gold_spent % 4;
-    cities[city].shield_box += (short)(gold_spent / 4);
+    /* Keep the purchase within the remaining cost and use whole shields. */
+    gold_spent = shields_left > 0 ? int_clamp(0,gold_spent,shields_left * gold_per_shield) : 0;
+    gold_spent -= gold_spent % gold_per_shield;
+    cities[city].shield_box += (short)(gold_spent / gold_per_shield);
     civs[civ].gold -= gold_spent;
   }
   else {

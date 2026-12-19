@@ -130,8 +130,8 @@ U: επιφυλακή όλης της στοίβας
 Leo
 @@openciv2.leo.fix_wonder_start_bonus
 Διόρθωση αρχικού μπόνους θαυμάτων
-@@openciv2.leo.fix_wonder_buy_rate
-Διόρθωση ρυθμού αγοράς θαυμάτων
+@@openciv2.leo.fix_ai_buy_rate
+Διόρθωση ρυθμού αγορών της ΤΝ
 @@openciv2.leo.ai_improvement_upkeep
 Συντήρηση κτιρίων της ΤΝ
 @@openciv2.limits.title

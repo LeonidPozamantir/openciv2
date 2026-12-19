@@ -133,8 +133,8 @@ U gardostarigas la stakon
 Leo
 @@openciv2.leo.fix_wonder_start_bonus
 Korekti komencan gratifikon de mirinda¼oj
-@@openciv2.leo.fix_wonder_buy_rate
-Korekti aæetrapidon de mirinda¼oj
+@@openciv2.leo.fix_ai_buy_rate
+Korekti la aæetproporcion de la AI
 @@openciv2.leo.ai_improvement_upkeep
 Konstrua¼a prizorgado de komputilo
 @@openciv2.limits.title

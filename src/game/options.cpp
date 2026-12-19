@@ -16,7 +16,7 @@
  *                        Alt+Enter, remembered, src/platform/main.c);
  *   Rule changes, Limits (EXTRAS.md "Rule changes");
  *   Leo             "Fix wonder start bonus" (the AI's wonder-start shields),
- *                   "Fix wonder buy rate" (the AI's gold and shields when buying wonders),
+ *                   "Fix AI buy rate" (the AI's gold and shields when buying production),
  *                   "AI improvement upkeep" (the AI pays for city improvements);
  *   Interface additions, Colours and messages (the colour correction, the
  *                        messages shown on the map).
@@ -94,7 +94,7 @@ typedef struct {
     int hd;                         /* Classic graphics unticked */
     int scale;                      /* Scale=: pixels per game pixel, 0 by the screen */
     int sharp, sharp_set;           /* sharp text and interface; SharpText= set (else: on) */
-    int rule[NRULES], extra[NEXTRAS], fix_wonder_start_bonus, fix_wonder_buy_rate, ai_improvement_upkeep;
+    int rule[NRULES], extra[NEXTRAS], fix_wonder_start_bonus, fix_ai_buy_rate, ai_improvement_upkeep;
     char limit[NLIMITS][16], colour[NCOLOR][256];
     char language[16];              /* Language=: a code, "" (or Auto) the system's */
 } Choices;
@@ -177,7 +177,7 @@ static void read_choices(Choices *c)
     for (i = 0; i < NRULES; i++)
         c->rule[i] = get_int(rules[i].key, 0) != 0;
     c->fix_wonder_start_bonus = get_int("FixWonderStartBonus", 0) != 0;
-    c->fix_wonder_buy_rate = get_int("FixWonderBuyRate", 0) != 0;
+    c->fix_ai_buy_rate = get_int("FixAIBuyRate", 0) != 0;
     c->ai_improvement_upkeep = get_int("AIImprovementUpkeep", 0) != 0;
     for (i = 0; i < NEXTRAS; i++)
         c->extra[i] = get_int(extras[i].key, strcmp(extras[i].key, "HotkeyUnderlines") != 0) != 0;
@@ -217,8 +217,8 @@ static void write_choices(const Choices *c, const Choices *old)
             put_int(rules[i].key, c->rule[i]);
     if (c->fix_wonder_start_bonus != old->fix_wonder_start_bonus)
         put_int("FixWonderStartBonus", c->fix_wonder_start_bonus);
-    if (c->fix_wonder_buy_rate != old->fix_wonder_buy_rate)
-        put_int("FixWonderBuyRate", c->fix_wonder_buy_rate);
+    if (c->fix_ai_buy_rate != old->fix_ai_buy_rate)
+        put_int("FixAIBuyRate", c->fix_ai_buy_rate);
     if (c->ai_improvement_upkeep != old->ai_improvement_upkeep)
         put_int("AIImprovementUpkeep", c->ai_improvement_upkeep);
     for (i = 0; i < NEXTRAS; i++)
@@ -457,11 +457,11 @@ static void page_leo(Choices *c)
     Dialog d(0x4000);
     dialog_begin(d, extras_text("leo.title"), 480);
     d.add_checkbox_option(extras_text("leo.fix_wonder_start_bonus"), 0, c->fix_wonder_start_bonus);
-    d.add_checkbox_option(extras_text("leo.fix_wonder_buy_rate"), 1, c->fix_wonder_buy_rate);
+    d.add_checkbox_option(extras_text("leo.fix_ai_buy_rate"), 1, c->fix_ai_buy_rate);
     d.add_checkbox_option(extras_text("leo.ai_improvement_upkeep"), 2, c->ai_improvement_upkeep);
     if (d.show_modal(0) == 0) {
         c->fix_wonder_start_bonus = d.option_is_checked(0) != 0;
-        c->fix_wonder_buy_rate = d.option_is_checked(1) != 0;
+        c->fix_ai_buy_rate = d.option_is_checked(1) != 0;
         c->ai_improvement_upkeep = d.option_is_checked(2) != 0;
     }
 }

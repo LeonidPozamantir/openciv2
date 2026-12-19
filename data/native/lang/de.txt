@@ -127,8 +127,8 @@ U stellt den Stapel auf Wache
 Leo
 @@openciv2.leo.fix_wonder_start_bonus
 Wunder-Startbonus korrigieren
-@@openciv2.leo.fix_wonder_buy_rate
-Kaufrate für Wunder korrigieren
+@@openciv2.leo.fix_ai_buy_rate
+Kaufrate der KI korrigieren
 @@openciv2.leo.ai_improvement_upkeep
 Gebäudeunterhalt der KI
 @@openciv2.limits.title

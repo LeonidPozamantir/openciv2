@@ -128,8 +128,8 @@ U acervum in excubiis ponit
 Leo
 @@openciv2.leo.fix_wonder_start_bonus
 Praemium initii miraculorum corrigere
-@@openciv2.leo.fix_wonder_buy_rate
-Rationem emendi miracula corrigere
+@@openciv2.leo.fix_ai_buy_rate
+Rationem emendi intelligentiae artificialis corrigere
 @@openciv2.leo.ai_improvement_upkeep
 Cura aedificiorum a computatro rectorum
 @@openciv2.limits.title
